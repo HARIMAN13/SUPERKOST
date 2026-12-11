@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useState } from "react";
@@ -11,18 +12,24 @@ export default function TestimonialsFaq() {
       name: "Ibu Ratna Hendra",
       role: "Pemilik Kost Semolowaru · 35 Kamar",
       location: "Surabaya Timur",
+      avatar: "/images/avatar-owner-1.jpg",
+      initials: "RH",
       text: "Dulu setiap tanggal 1 sampai 10 selalu menyita waktu untuk mencocokkan mutasi rekening dan bukti transfer dari puluhan penghuni. Sejak beralih ke Superkost, verifikasi mutasi cukup satu klik dan kuitansi resmi langsung terbit.",
     },
     {
-      name: "Ibu Ratna Susanti",
+      name: "Bapak Budi Santoso",
       role: "Pengelola Mega Kost · 160 Kamar",
-      location: "Yogyakarta",
-      text: "Fitur Deposit Ledger sangat krusial bagi kami. Sebelumnya, setiap kali penghuni selesai masa sewa sering terjadi perdebatan mengenai potongan fasilitas. Sekarang seluruh catatan pemotongan terdokumentasi rapi beserta slip resminya.",
+      location: "Surabaya Timur",
+      avatar: null as string | null,
+      initials: "BS",
+      text: "Fitur Deposit Ledger dan siklus sewa 3 bulanan sangat krusial bagi kami. Sebelumnya, setiap kali penghuni selesai masa sewa sering terjadi perdebatan mengenai potongan fasilitas. Sekarang seluruh catatan pemotongan terdokumentasi rapi beserta slip resminya.",
     },
     {
       name: "Pak Darto",
       role: "Koordinator Lapangan & Penjaga Kos",
       location: "Surabaya Timur",
+      avatar: "/images/avatar-staff-3.jpg",
+      initials: "PD",
       text: "Saya tidak terbiasa menggunakan komputer. Namun Mode Kasir di ponsel hanya menampilkan tiga tombol utama untuk catat pembayaran, cek kamar kosong, dan lapor kerusakan fasilitas. Sangat praktis dijalankan setiap hari.",
     },
   ];
@@ -50,7 +57,7 @@ export default function TestimonialsFaq() {
     },
     {
       q: "Bagaimana keamanan data kos & pemisahan akses antara Owner dan Staf Penjaga?",
-      a: "Seluruh data disimpan di database cloud PostgreSQL Supabase yang dilindungi autentikasi terenkripsi serta Row-Level Security (RLS) pada 18 tabel. Pengunjung tanpa login hanya mengakses Mode Sandbox lokal, sedangkan akun Staf hanya dapat mengakses operasional lapangan tanpa bisa mengubah pembukuan laba rugi maupun escrow deposit Owner.",
+      a: "Seluruh data disimpan di database cloud PostgreSQL Supabase yang dilindungi autentikasi terenkripsi serta Row-Level Security (RLS) pada 25 tabel & RPC tervalidasi. Pengunjung tanpa login hanya mengakses Mode Sandbox lokal, sedangkan akun Staf hanya dapat mengakses operasional lapangan tanpa bisa mengubah pembukuan laba rugi maupun escrow deposit Owner.",
     },
     {
       q: "Apakah data tetap aman jika komputer atau HP rusak/hilang?",
@@ -90,11 +97,24 @@ export default function TestimonialsFaq() {
                 </p>
               </div>
 
-              <div className="mt-7 pt-4 border-t border-stone-100">
-                <p className="text-xs font-bold text-[#2B211A]">{t.name}</p>
-                <p className="text-[11px] text-stone-500 mt-0.5">
-                  {t.role} · {t.location}
-                </p>
+              <div className="mt-7 pt-4 border-t border-stone-100 flex items-center gap-3">
+                {t.avatar ? (
+                  <img
+                    src={t.avatar}
+                    alt={t.name}
+                    className="size-11 shrink-0 rounded-full object-cover ring-2 ring-[#E2D3C1]"
+                  />
+                ) : (
+                  <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-[#5C432C] text-xs font-bold text-[#E6C99B] ring-2 ring-[#C5A572]/40">
+                    {t.initials}
+                  </span>
+                )}
+                <div className="min-w-0">
+                  <p className="text-xs font-bold text-[#2B211A]">{t.name}</p>
+                  <p className="text-[11px] text-stone-500 mt-0.5 truncate">
+                    {t.role} · {t.location}
+                  </p>
+                </div>
               </div>
             </div>
           ))}

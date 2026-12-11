@@ -1,0 +1,44 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 360" fill="none">
+  <rect width="640" height="360" fill="#FAF8F5"/>
+  <defs>
+    <pattern id="archGridStd" width="24" height="24" patternUnits="userSpaceOnUse">
+      <path d="M 24 0 L 0 0 0 24" stroke="#E7E1D6" stroke-width="0.8"/>
+    </pattern>
+  </defs>
+  <rect width="640" height="360" fill="url(#archGridStd)"/>
+
+  <!-- Exterior wall -->
+  <rect x="112" y="38" width="416" height="284" rx="6" fill="#FFFFFF" stroke="#5C432C" stroke-width="4"/>
+
+  <!-- Window top wall -->
+  <line x1="250" y1="38" x2="390" y2="38" stroke="#C5A572" stroke-width="5"/>
+
+  <!-- Single Bed left -->
+  <rect x="130" y="58" width="128" height="176" rx="6" fill="#F6EFE6" stroke="#5C432C" stroke-width="2"/>
+  <rect x="136" y="62" width="116" height="16" rx="3" fill="#5C432C"/>
+  <rect x="156" y="84" width="76" height="32" rx="5" fill="#FFFFFF" stroke="#D8CBB8" stroke-width="1.5"/>
+  <rect x="136" y="124" width="116" height="102" rx="4" fill="#EDE4D5"/>
+  <text x="194" y="178" text-anchor="middle" font-family="ui-sans-serif, system-ui" font-size="11" font-weight="700" fill="#5C432C">SINGLE BED</text>
+
+  <!-- Wardrobe top-right -->
+  <rect x="444" y="56" width="66" height="114" rx="4" fill="#EAE2D6" stroke="#8C7A68" stroke-width="1.5"/>
+  <text x="477" y="116" text-anchor="middle" font-family="ui-sans-serif, system-ui" font-size="9.5" font-weight="700" fill="#5C432C" transform="rotate(-90 477 116)">LEMARI</text>
+
+  <!-- AC Split wall unit -->
+  <rect x="280" y="42" width="84" height="12" rx="3" fill="#2B211A"/>
+  <text x="322" y="68" text-anchor="middle" font-family="ui-monospace, monospace" font-size="9.5" font-weight="700" fill="#5C432C">AC SPLIT</text>
+
+  <!-- Study Desk right-bottom -->
+  <rect x="378" y="248" width="132" height="54" rx="4" fill="#EAE2D6" stroke="#5C432C" stroke-width="1.5"/>
+  <circle cx="444" cy="222" r="14" fill="#FFFFFF" stroke="#C5A572" stroke-width="2"/>
+  <text x="444" y="279" text-anchor="middle" font-family="ui-sans-serif, system-ui" font-size="10" font-weight="700" fill="#5C432C">MEJA BELAJAR</text>
+
+  <!-- Door Swing bottom-left -->
+  <path d="M 134 322 A 54 54 0 0 1 188 268" stroke="#C5A572" stroke-width="1.5" stroke-dasharray="4 3"/>
+  <line x1="134" y1="322" x2="134" y2="268" stroke="#5C432C" stroke-width="2.5"/>
+  <text x="164" y="308" font-family="ui-sans-serif, system-ui" font-size="9.5" font-weight="700" fill="#7A6857">PINTU</text>
+
+  <!-- Dimension Header Pill -->
+  <rect x="190" y="10" width="260" height="24" rx="12" fill="#5C432C"/>
+  <text x="320" y="26" text-anchor="middle" font-family="ui-monospace, monospace" font-size="11" font-weight="700" fill="#FAF8F5">UNIT STANDARD · 3.0 x 4.0 M</text>
+</svg>

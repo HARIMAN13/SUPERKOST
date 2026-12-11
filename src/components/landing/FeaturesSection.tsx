@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useState } from "react";
@@ -126,6 +127,54 @@ export default function FeaturesSection() {
             Dirancang secara spesifik untuk pemilik kos mandiri di Indonesia,
             bekerja selaras dalam satu ekosistem yang elegan.
           </p>
+        </div>
+
+        {/* Property & Room Type Visual Showcase Strip */}
+        <div className="mt-12 grid grid-cols-1 sm:grid-cols-3 gap-4 max-w-5xl mx-auto">
+          {[
+            {
+              img: "/images/kost-exterior.jpg",
+              tag: "Arsitektur Properti",
+              title: "Portofolio Kos Modern Multi-Cabang",
+              sub: "Kelola hingga ratusan kamar lintas lokasi dalam 1 akun.",
+            },
+            {
+              img: "/images/room-deluxe.svg",
+              tag: "Unit Deluxe / VIP",
+              title: "Standar Kamar Deluxe & Aset AC",
+              sub: "Pantau fasilitas kamar mandi dalam, balkon & siklus cuci AC.",
+            },
+            {
+              img: "/images/room-standard.svg",
+              tag: "Unit Standard",
+              title: "Denah Reguler Siap Check-In Cepat",
+              sub: "Cek ketersediaan unit kosong seketika saat survei lokasi.",
+            },
+          ].map((card) => (
+            <div
+              key={card.title}
+              className="group overflow-hidden rounded-2xl border border-stone-200/90 bg-white shadow-2xs transition-all hover:border-[#C5A572]"
+            >
+              <div className="relative h-44 w-full overflow-hidden bg-[#FAF8F5]">
+                <img
+                  src={card.img}
+                  alt={card.title}
+                  className="size-full object-cover transition-transform duration-500 group-hover:scale-[1.03]"
+                />
+                <span className="absolute top-3 left-3 rounded-full bg-[#2B211A]/85 px-2.5 py-0.5 text-[10px] font-bold uppercase tracking-wider text-[#E6C99B]">
+                  {card.tag}
+                </span>
+              </div>
+              <div className="p-4">
+                <p className="font-display text-sm font-bold text-[#2B211A]">
+                  {card.title}
+                </p>
+                <p className="mt-1 text-[11.5px] leading-relaxed text-stone-500">
+                  {card.sub}
+                </p>
+              </div>
+            </div>
+          ))}
         </div>
 
         {/* Feature Navigation Tabs */}
