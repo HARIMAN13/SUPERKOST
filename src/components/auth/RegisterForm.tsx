@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useState } from "react";
@@ -273,17 +274,83 @@ export default function RegisterForm() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-[#FAF8F5]">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        {/* Back link */}
-        <div className="text-center mb-6">
-          <Link
-            href="/"
-            className="text-xs font-semibold text-stone-600 hover:text-[#2B211A] transition-colors inline-flex items-center gap-1"
-          >
-            ← Kembali ke Beranda Superkost
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-[#FAF8F5]">
+      {/* Left Visual Architecture Showcase Panel */}
+      <aside className="hidden lg:flex relative flex-col justify-between overflow-hidden bg-[#2B211A] p-10 xl:p-12 text-[#FAF8F5]">
+        <img
+          src="/images/kost-exterior.jpg"
+          alt="Arsitektur Properti Kos Modern SUPERKOST"
+          className="absolute inset-0 size-full object-cover opacity-45"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#2B211A] via-[#2B211A]/75 to-[#423020]/55" />
+
+        <div className="relative z-10 flex items-center justify-between">
+          <Link href="/" className="inline-flex items-center">
+            <span className="font-display text-2xl font-bold tracking-[-0.04em] text-white">
+              SUPERKOST
+            </span>
+            <span className="ml-1 size-2 rounded-full bg-[#C5A572]" />
           </Link>
+          <span className="rounded-full border border-[#C5A572]/40 bg-[#423020]/80 px-3 py-1 text-[11px] font-semibold text-[#E6C99B]">
+            Trial Gratis 14 Hari
+          </span>
         </div>
+
+        <div className="relative z-10 space-y-6 max-w-lg">
+          <div className="space-y-2.5">
+            <h1 className="font-display text-3xl xl:text-4xl font-bold tracking-tight text-white leading-tight">
+              Siapkan Sistem Kos Profesional dalam 2 Menit.
+            </h1>
+            <p className="text-sm leading-relaxed text-stone-300">
+              Denah kamar, jadwal servis AC otomatis, aturan WhatsApp Gateway, dan buku escrow deposit langsung terbentuk otomatis begitu akun aktif.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3 text-xs">
+            <div className="rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+              <p className="font-display text-base font-extrabold text-[#C5A572]">
+                Rp149rb / bln
+              </p>
+              <p className="text-[11px] text-stone-300">Setelah masa trial · 0% komisi</p>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
+              <p className="font-display text-base font-extrabold text-[#C5A572]">
+                Kode UNAIR2026
+              </p>
+              <p className="text-[11px] text-stone-300">Diskon 20% saat aktivasi paket</p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#423020]/85 p-4 backdrop-blur-md">
+            <img
+              src="/images/avatar-staff-3.jpg"
+              alt="Pak Darto"
+              className="size-11 shrink-0 rounded-full object-cover ring-2 ring-[#C5A572]/60"
+            />
+            <div className="min-w-0">
+              <p className="text-xs italic leading-relaxed text-stone-200">
+                &ldquo;Mode Kasir Staf di HP cuma ada 3 tombol besar. Saya langsung bisa pakai hari pertama.&rdquo;
+              </p>
+              <p className="mt-1 text-[11px] font-semibold text-[#E6C99B]">
+                Pak Darto · Koordinator Lapangan Kost
+              </p>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Right Registration Panel */}
+      <div className="flex flex-col justify-center py-10 px-4 sm:px-8 lg:px-12">
+        <div className="sm:mx-auto sm:w-full sm:max-w-md">
+          {/* Back link */}
+          <div className="text-center mb-5">
+            <Link
+              href="/"
+              className="text-xs font-semibold text-stone-600 hover:text-[#2B211A] transition-colors inline-flex items-center gap-1"
+            >
+              ← Kembali ke Beranda Superkost
+            </Link>
+          </div>
 
         {/* Brand */}
         <div className="text-center">
@@ -590,6 +657,7 @@ export default function RegisterForm() {
             </div>
           </div>
         )}
+        </div>
       </div>
     </div>
   );

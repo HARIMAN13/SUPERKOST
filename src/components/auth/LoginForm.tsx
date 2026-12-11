@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useState } from "react";
@@ -131,36 +132,103 @@ export default function LoginForm() {
   };
 
   return (
-    <div className="min-h-screen flex flex-col justify-center py-12 px-4 sm:px-6 lg:px-8 bg-[#FAF8F5]">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md">
-        {/* Back link */}
-        <div className="text-center mb-6">
-          <Link
-            href="/"
-            className="text-xs font-semibold text-stone-600 hover:text-[#2B211A] transition-colors inline-flex items-center gap-1"
-          >
-            ← Kembali ke Beranda Superkost
-          </Link>
-        </div>
+    <div className="min-h-screen grid grid-cols-1 lg:grid-cols-2 bg-[#FAF8F5]">
+      {/* Left Visual Architecture Showcase Panel */}
+      <aside className="hidden lg:flex relative flex-col justify-between overflow-hidden bg-[#2B211A] p-10 xl:p-12 text-[#FAF8F5]">
+        <img
+          src="/images/kost-exterior.jpg"
+          alt="Arsitektur Properti Kos Modern SUPERKOST"
+          className="absolute inset-0 size-full object-cover opacity-45"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#2B211A] via-[#2B211A]/75 to-[#423020]/55" />
 
-        {/* Brand */}
-        <div className="text-center">
-          <div className="inline-flex items-center">
-            <span className="font-display text-3xl font-bold tracking-[-0.04em] text-[#2B211A]">
+        <div className="relative z-10 flex items-center justify-between">
+          <Link href="/" className="inline-flex items-center">
+            <span className="font-display text-2xl font-bold tracking-[-0.04em] text-white">
               SUPERKOST
             </span>
-            <span className="ml-1 size-2 rounded-full bg-[#9A7B4F]" />
-          </div>
-          <h2 className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-[#2B211A]">
-            Masuk ke Live Cloud Cockpit
-          </h2>
-          <p className="mt-1 text-xs sm:text-sm text-stone-500">
-            Autentikasi terhubung langsung ke PostgreSQL Supabase &amp; Row-Level Security.
-          </p>
+            <span className="ml-1 size-2 rounded-full bg-[#C5A572]" />
+          </Link>
+          <span className="rounded-full border border-[#C5A572]/40 bg-[#423020]/80 px-3 py-1 text-[11px] font-semibold text-[#E6C99B]">
+            PropTech SaaS · Live BaaS
+          </span>
         </div>
-      </div>
 
-      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
+        <div className="relative z-10 space-y-6 max-w-lg">
+          <div className="space-y-2.5">
+            <h1 className="font-display text-3xl xl:text-4xl font-bold tracking-tight text-white leading-tight">
+              Kendali Penuh Bisnis Kos dalam Satu Cockpit Cloud.
+            </h1>
+            <p className="text-sm leading-relaxed text-stone-300">
+              Pantau okupansi real-time, verifikasi transfer 4 rekening bank, kunci deposit escrow bebas sengketa, hingga kelola staf lapangan tanpa kerumitan spreadsheet.
+            </p>
+          </div>
+
+          <div className="grid grid-cols-3 gap-3 text-xs">
+            {[
+              ["0%", "Komisi Omzet"],
+              ["25 Tabel", "PostgreSQL RLS"],
+              ["4 Peran", "Owner · Staf · Penghuni · HQ"],
+            ].map(([val, lbl]) => (
+              <div
+                key={lbl}
+                className="rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm"
+              >
+                <p className="font-display text-lg font-extrabold text-[#C5A572]">{val}</p>
+                <p className="text-[11px] text-stone-300">{lbl}</p>
+              </div>
+            ))}
+          </div>
+
+          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-[#423020]/85 p-4 backdrop-blur-md">
+            <img
+              src="/images/avatar-owner-1.jpg"
+              alt="Ibu Ratna Hendra"
+              className="size-11 shrink-0 rounded-full object-cover ring-2 ring-[#C5A572]/60"
+            />
+            <div className="min-w-0">
+              <p className="text-xs italic leading-relaxed text-stone-200">
+                &ldquo;Verifikasi mutasi kini cukup satu klik dan kuitansi resmi langsung terbit.&rdquo;
+              </p>
+              <p className="mt-1 text-[11px] font-semibold text-[#E6C99B]">
+                Ibu Ratna Hendra · Pemilik 35 Kamar Kos
+              </p>
+            </div>
+          </div>
+        </div>
+      </aside>
+
+      {/* Right Authentication Form Panel */}
+      <div className="flex flex-col justify-center py-10 px-4 sm:px-8 lg:px-12">
+        <div className="sm:mx-auto sm:w-full sm:max-w-md">
+          {/* Back link */}
+          <div className="text-center mb-5">
+            <Link
+              href="/"
+              className="text-xs font-semibold text-stone-600 hover:text-[#2B211A] transition-colors inline-flex items-center gap-1"
+            >
+              ← Kembali ke Beranda Superkost
+            </Link>
+          </div>
+
+          {/* Brand */}
+          <div className="text-center">
+            <div className="inline-flex items-center">
+              <span className="font-display text-3xl font-bold tracking-[-0.04em] text-[#2B211A]">
+                SUPERKOST
+              </span>
+              <span className="ml-1 size-2 rounded-full bg-[#9A7B4F]" />
+            </div>
+            <h2 className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-[#2B211A]">
+              Masuk ke Live Cloud Cockpit
+            </h2>
+            <p className="mt-1 text-xs sm:text-sm text-stone-500">
+              Autentikasi terhubung langsung ke PostgreSQL Supabase &amp; Row-Level Security.
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-6 sm:px-10 shadow-xl shadow-stone-900/5 sm:rounded-2xl border border-stone-200/90 animate-fade-in">
           {/* Quick Role Switcher for Demo */}
           <div className="mb-6 rounded-xl bg-[#F3F0EA] p-1 grid grid-cols-3 gap-1 border border-stone-200/80">
@@ -364,6 +432,7 @@ export default function LoginForm() {
             </p>
           </div>
         </div>
+      </div>
       </div>
     </div>
   );

@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 import {
   Wallet,
   DoorOpen,
@@ -126,9 +127,14 @@ export default function StaffPage() {
               {vacant.map((r) => (
                 <div
                   key={r.no}
-                  className="rounded-xl border border-dashed border-[#C5A572] bg-white p-3"
+                  className="rounded-xl border border-dashed border-[#C5A572] bg-white p-2.5"
                 >
-                  <p className="font-display text-[18px] font-bold text-[#2B211A]">
+                  <img
+                    src={r.type === "Standard" ? "/images/room-standard.svg" : "/images/room-deluxe.svg"}
+                    alt={`Denah Kamar ${r.no}`}
+                    className="mb-2 h-20 w-full rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] object-cover"
+                  />
+                  <p className="font-display text-[17px] font-bold text-[#2B211A]">
                     {r.no}
                   </p>
                   <p className="text-[11.5px] text-slate-500">

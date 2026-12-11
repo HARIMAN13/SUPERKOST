@@ -124,6 +124,7 @@ export default function RoomDrawer({
   if (!current) return null
   const r = current
   const d = getDetail(store, r)
+  const acUnit = store.units.find((u) => u.room === r.no)
   const floorName = `Gedung Utama Lantai ${r.floor}`
 
   return (
@@ -144,6 +145,23 @@ export default function RoomDrawer({
           shown ? "translate-x-0" : "translate-x-full"
         }`}
       >
+        {/* Unit Type Visual Blueprint Strip */}
+        <div className="relative h-28 w-full shrink-0 overflow-hidden border-b border-[#E6E2D8] bg-[#FAF8F5]">
+          <img
+            src={r.type === "Standard" ? "/images/room-standard.svg" : "/images/room-deluxe.svg"}
+            alt={`Denah Unit ${r.type} Kamar ${r.no}`}
+            className="size-full object-cover"
+          />
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-[#2B211A]/80 via-[#2B211A]/35 to-transparent px-6 py-2">
+            <span className="rounded-md bg-[#FAF8F5]/95 px-2 py-0.5 text-[10.5px] font-bold text-[#5C432C] shadow-2xs">
+              Tipe {r.type} · Lantai {r.floor}
+            </span>
+            <span className="text-[10.5px] font-semibold text-white/95">
+              {acUnit ? `${acUnit.brand} ${acUnit.pk}` : "Standar Hunian"}
+            </span>
+          </div>
+        </div>
+
         {/* Header */}
         <header className="px-6 pb-0 pt-5">
           <div className="flex items-start gap-3">

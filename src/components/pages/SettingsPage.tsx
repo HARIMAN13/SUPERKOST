@@ -1,3 +1,4 @@
+/* eslint-disable @next/next/no-img-element */
 import {
   AlertTriangle,
   Building2,
@@ -445,7 +446,17 @@ export default function SettingsPage() {
           </section>
 
           <section className="rounded-xl border border-[#E2D3C1] bg-[#F6EFE6] p-5 flex flex-col justify-between space-y-4">
-            <div className="space-y-2">
+            <div className="space-y-3">
+              <div className="relative overflow-hidden rounded-xl border border-[#E2D3C1]">
+                <img
+                  src="/images/kost-exterior.jpg"
+                  alt={s.property.name}
+                  className="h-36 w-full object-cover"
+                />
+                <span className="absolute bottom-2 left-2 rounded-md bg-[#2B211A]/85 px-2.5 py-0.5 text-[10.5px] font-semibold text-[#FAF8F5]">
+                  {s.property.name} · {s.property.area}
+                </span>
+              </div>
               <span className="inline-flex items-center gap-1.5 rounded-full bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#5C432C] ring-1 ring-[#E2D3C1]">
                 Multi-Property Switcher · {s.propertySummaries.length} Cabang Aktif
               </span>
