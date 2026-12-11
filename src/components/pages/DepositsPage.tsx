@@ -193,96 +193,104 @@ export default function DepositsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E6E2D8]">
-              {shown.map((d) => {
-                const cut = (d.deductions ?? []).reduce(
-                  (a, x) => a + x.amount,
-                  0,
-                )
-                return (
-                  <tr
-                    key={d.id}
-                    className={
-                      d.status === "refunded"
-                        ? "bg-slate-50/60"
-                        : "hover:bg-slate-50"
-                    }
-                  >
-                    <td className="px-4 py-2.5 font-semibold text-slate-900 tabular-nums">
-                      Kamar {d.roomNo}
-                    </td>
-                    <td className="py-2.5 pr-3 font-medium text-slate-800">
-                      {d.tenantName}
-                    </td>
-                    <td className="py-2.5 pr-3 text-slate-600">
-                      {fmtDate(d.date)}
-                    </td>
-                    <td className="py-2.5 pr-3 text-right font-semibold text-slate-900 tabular-nums">
-                      {rupiah(d.amount)}
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      <Pill cls={badge[d.status][1]}>{badge[d.status][0]}</Pill>
-                    </td>
-                    <td className="py-2.5 pr-3 text-right text-[12px] tabular-nums">
-                      {d.status === "refunded" ? (
-                        <>
-                          <span className="text-rose-600">-{rupiah(cut)}</span>{" "}
-                          ·{" "}
-                          <span className="font-semibold text-emerald-700">
-                            {rupiah(d.refund ?? 0)}
-                          </span>
-                        </>
-                      ) : (
-                        <span className="text-slate-400">—</span>
-                      )}
-                    </td>
-                    <td className="px-4 py-2.5">
-                      <div className="flex justify-end gap-1.5">
+              {shown.length === 0 ? (
+                <tr>
+                  <td colSpan={7} className="px-4 py-12 text-center text-[12.5px] text-slate-500">
+                    Tidak ada catatan uang jaminan (deposit) pada filter ini.
+                  </td>
+                </tr>
+              ) : (
+                shown.map((d) => {
+                  const cut = (d.deductions ?? []).reduce(
+                    (a, x) => a + x.amount,
+                    0,
+                  )
+                  return (
+                    <tr
+                      key={d.id}
+                      className={
+                        d.status === "refunded"
+                          ? "bg-slate-50/60"
+                          : "hover:bg-slate-50"
+                      }
+                    >
+                      <td className="px-4 py-2.5 font-semibold text-slate-900 tabular-nums">
+                        Kamar {d.roomNo}
+                      </td>
+                      <td className="py-2.5 pr-3 font-medium text-slate-800">
+                        {d.tenantName}
+                      </td>
+                      <td className="py-2.5 pr-3 text-slate-600">
+                        {fmtDate(d.date)}
+                      </td>
+                      <td className="py-2.5 pr-3 text-right font-semibold text-slate-900 tabular-nums">
+                        {rupiah(d.amount)}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <Pill cls={badge[d.status][1]}>{badge[d.status][0]}</Pill>
+                      </td>
+                      <td className="py-2.5 pr-3 text-right text-[12px] tabular-nums">
                         {d.status === "refunded" ? (
-                          <button
-                            onClick={() =>
-                              s.openModal({
-                                type: "doc",
-                                doc: { kind: "clearance", depositId: d.id },
-                              })
-                            }
-                            className="inline-flex h-7 items-center gap-1 rounded-md border border-[#E6E2D8] px-2.5 text-[11.5px] font-semibold text-slate-600 hover:bg-white"
-                          >
-                            <FileText className="size-3.5" /> Berita Acara
-                          </button>
-                        ) : (
                           <>
+                            <span className="text-rose-600">-{rupiah(cut)}</span>{" "}
+                            ·{" "}
+                            <span className="font-semibold text-emerald-700">
+                              {rupiah(d.refund ?? 0)}
+                            </span>
+                          </>
+                        ) : (
+                          <span className="text-slate-400">—</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-2.5">
+                        <div className="flex justify-end gap-1.5">
+                          {d.status === "refunded" ? (
                             <button
                               onClick={() =>
-                                s.setDepositStatus(
-                                  d.id,
-                                  d.status === "dispute" ? "locked" : "dispute",
-                                )
+                                s.openModal({
+                                  type: "doc",
+                                  doc: { kind: "clearance", depositId: d.id },
+                                })
                               }
-                              title={
-                                d.status === "dispute"
-                                  ? "Selesaikan sengketa"
-                                  : "Tandai sengketa"
-                              }
-                              className="inline-flex h-7 items-center gap-1 rounded-md border border-[#E6E2D8] px-2 text-[11.5px] font-semibold text-slate-600 hover:bg-white"
+                              className="inline-flex h-7 items-center gap-1 rounded-md border border-[#E6E2D8] px-2.5 text-[11.5px] font-semibold text-slate-600 hover:bg-white"
                             >
-                              <Scale className="size-3.5" />{" "}
-                              {d.status === "dispute"
-                                ? "Selesai Mediasi"
-                                : "Sengketa"}
+                              <FileText className="size-3.5" /> Berita Acara
                             </button>
-                            <button
-                              onClick={() => s.openCheckout(d.roomNo)}
-                              className="inline-flex h-7 items-center rounded-md border border-[#F43F5E] px-2.5 text-[11.5px] font-semibold text-[#E11D48] hover:bg-[#FFF1F2]"
-                            >
-                              Proses Clearance
-                            </button>
-                          </>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                )
-              })}
+                          ) : (
+                            <>
+                              <button
+                                onClick={() =>
+                                  s.setDepositStatus(
+                                    d.id,
+                                    d.status === "dispute" ? "locked" : "dispute",
+                                  )
+                                }
+                                title={
+                                  d.status === "dispute"
+                                    ? "Selesaikan sengketa"
+                                    : "Tandai sengketa"
+                                }
+                                className="inline-flex h-7 items-center gap-1 rounded-md border border-[#E6E2D8] px-2 text-[11.5px] font-semibold text-slate-600 hover:bg-white"
+                              >
+                                <Scale className="size-3.5" />{" "}
+                                {d.status === "dispute"
+                                  ? "Selesai Mediasi"
+                                  : "Sengketa"}
+                              </button>
+                              <button
+                                onClick={() => s.openCheckout(d.roomNo)}
+                                className="inline-flex h-7 items-center rounded-md border border-[#F43F5E] px-2.5 text-[11.5px] font-semibold text-[#E11D48] hover:bg-[#FFF1F2]"
+                              >
+                                Proses Clearance
+                              </button>
+                            </>
+                          )}
+                        </div>
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
             </tbody>
           </table>
         </div>

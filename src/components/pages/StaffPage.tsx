@@ -175,7 +175,7 @@ export default function StaffPage() {
             <div className="h-2 overflow-hidden rounded-full bg-[#F3F0EA]">
               <div
                 className="h-full rounded-full bg-[#10B981] transition-all"
-                style={{ width: `${(done / s.tasks.length) * 100}%` }}
+                style={{ width: `${s.tasks.length ? (done / s.tasks.length) * 100 : 0}%` }}
               />
             </div>
           </div>

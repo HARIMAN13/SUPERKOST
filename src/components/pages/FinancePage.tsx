@@ -273,54 +273,69 @@ export default function FinancePage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E6E2D8]">
-              {shown.map((e) => {
-                const Icon = CAT_ICON[e.category]
-                return (
-                  <tr key={e.id} className="hover:bg-slate-50">
-                    <td className="px-4 py-2.5 text-slate-600">
-                      {e.date === TODAY ? "Hari ini" : fmtDate(e.date)}
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
-                        <span className="flex size-6 items-center justify-center rounded-md border border-[#E6E2D8] text-slate-500">
-                          <Icon className="size-3.5" />
+              {shown.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="px-4 py-10 text-center text-[12.5px] text-slate-500">
+                    Belum ada catatan pengeluaran pada kategori ini. Klik &ldquo;Catat Biaya Baru&rdquo; untuk menambah.
+                  </td>
+                </tr>
+              ) : (
+                shown.map((e) => {
+                  const Icon = CAT_ICON[e.category]
+                  return (
+                    <tr key={e.id} className="hover:bg-slate-50">
+                      <td className="px-4 py-2.5 text-slate-600">
+                        {e.date === TODAY ? "Hari ini" : fmtDate(e.date)}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <span className="inline-flex items-center gap-1.5 font-medium text-slate-700">
+                          <span className="flex size-6 items-center justify-center rounded-md border border-[#E6E2D8] text-slate-500">
+                            <Icon className="size-3.5" />
+                          </span>
+                          {e.category}
                         </span>
-                        {e.category}
-                      </span>
-                    </td>
-                    <td className="py-2.5 pr-3 font-medium text-slate-900">
-                      {e.desc}
-                    </td>
-                    <td className="py-2.5 pr-3">
-                      <Pill
-                        cls={
-                          e.source === "Tiket Servis"
-                            ? tone.green
-                            : e.source === "Sistem"
-                              ? tone.violet
-                              : tone.slate
-                        }
-                      >
-                        {e.source}
-                      </Pill>
-                    </td>
-                    <td className="py-2.5 pr-3 text-right font-semibold text-rose-600 tabular-nums">
-                      -{rupiah(e.amount)}
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      {e.source === "Manual" && (
-                        <button
-                          onClick={() => s.removeExpense(e.id)}
-                          aria-label="Hapus"
-                          className="text-slate-300 hover:text-rose-500"
+                      </td>
+                      <td className="py-2.5 pr-3 font-medium text-slate-900">
+                        {e.desc}
+                      </td>
+                      <td className="py-2.5 pr-3">
+                        <Pill
+                          cls={
+                            e.source === "Tiket Servis"
+                              ? tone.green
+                              : e.source === "Sistem"
+                                ? tone.violet
+                                : tone.slate
+                          }
                         >
-                          <Trash2 className="size-4" />
-                        </button>
-                      )}
-                    </td>
-                  </tr>
-                )
-              })}
+                          {e.source}
+                        </Pill>
+                      </td>
+                      <td className="py-2.5 pr-3 text-right font-semibold text-rose-600 tabular-nums">
+                        -{rupiah(e.amount)}
+                      </td>
+                      <td className="px-4 py-2.5 text-right">
+                        {e.source === "Manual" && (
+                          <button
+                            onClick={() => {
+                              if (
+                                typeof window === "undefined" ||
+                                window.confirm(`Hapus catatan biaya "${e.desc}" (${rupiah(e.amount)})?`)
+                              ) {
+                                s.removeExpense(e.id)
+                              }
+                            }}
+                            aria-label="Hapus"
+                            className="text-slate-300 hover:text-rose-500"
+                          >
+                            <Trash2 className="size-4" />
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  )
+                })
+              )}
             </tbody>
             <tfoot>
               <tr className="border-t border-[#E6E2D8] bg-[#FAF8F5]">
@@ -348,7 +363,9 @@ export default function FinancePage() {
                   Cash Flow Masuk vs Keluar (6 Bulan)
                 </h3>
                 <p className="text-[10.5px] text-slate-400">
-                  Jul–Nov merupakan proyeksi historis; Des adalah data live berjalan
+                  {stats.income > 0
+                    ? "Jul–Nov merupakan estimasi tren relatif; Des adalah data live berjalan"
+                    : "Menunggu transaksi masuk pertama bulan berjalan untuk menampilkan grafik tren."}
                 </p>
               </div>
               <div className="flex gap-3 text-[11px] text-slate-500">

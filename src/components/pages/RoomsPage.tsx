@@ -65,7 +65,7 @@ export default function RoomsPage() {
                   )
                   .join(" · ")
               : "—",
-            "ubah via drawer > Edit Tarif",
+            "ubah lewat tombol Tarif di kartu kamar",
             true,
           ],
         ].map(([l, v, sub, isPricing]) => (

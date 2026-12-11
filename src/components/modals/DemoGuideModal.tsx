@@ -23,13 +23,19 @@ const CREDENTIALS = [
     role: "Owner / Manajer Kos",
     email: "maulana@superkost.id",
     pass: "Superkost2026!",
-    desc: "Akses penuh: Denah, Verifikasi Transfer, Deposit Escrow, Keuangan, & Pengaturan.",
+    desc: "Akses penuh properti: Denah, Verifikasi Transfer, Deposit Escrow, Keuangan & Pengaturan.",
   },
   {
     role: "Penjaga Kost (Staf / Pak Darto)",
     email: "darto.staf@superkost.id",
     pass: "Superkost2026!",
     desc: "Mode kasir HP: Catat pembayaran tunai, cek kamar kosong, checklist shift & lapor rusak.",
+  },
+  {
+    role: "Pengelola Platform (Admin HQ)",
+    email: "admin@superkost.id",
+    pass: "Superkost2026!",
+    desc: "Back-Office PT SUPERKOST (/admin): pantau MRR/ARR, kelola trial/suspend mitra, voucher & tiket bantuan.",
   },
 ]
 
@@ -99,7 +105,7 @@ export default function DemoGuideModal({ onClose }: { onClose: () => void }) {
       subtitle="Ringkasan alur evaluasi aplikasi, akun demo Supabase, dan mode operasional"
       icon={<BookOpen className="size-[18px]" />}
       onClose={onClose}
-      width={680}
+      width={720}
       footer={
         <>
           {!s.isLiveDb && (
@@ -195,7 +201,7 @@ export default function DemoGuideModal({ onClose }: { onClose: () => void }) {
           <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-stone-500">
             <UserCheck className="size-3.5 text-[#5C432C]" /> Akun Demo Terdaftar (Database Supabase)
           </p>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
             {CREDENTIALS.map((c) => (
               <div
                 key={c.email}
@@ -294,6 +300,39 @@ export default function DemoGuideModal({ onClose }: { onClose: () => void }) {
               </button>
             ))}
           </div>
+        </div>
+
+        {/* External Portals & Promo Codes */}
+        <div className="rounded-xl border border-[#E2D3C1] bg-[#FAF8F5] p-3.5 space-y-2">
+          <p className="text-[11px] font-bold uppercase tracking-wider text-[#5C432C]">
+            Akses Cepat Portal Eksternal &amp; Voucher Demo
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href="/admin"
+              onClick={onClose}
+              className="inline-flex items-center gap-1 rounded-lg bg-[#2B211A] px-2.5 py-1.5 text-[11px] font-semibold text-[#E6C99B] hover:bg-[#423020]"
+            >
+              SUPERKOST HQ (/admin) <ExternalLink className="size-3" />
+            </Link>
+            <Link
+              href="/pay"
+              onClick={onClose}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2D8] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#5C432C] hover:bg-[#F6EFE6]"
+            >
+              Portal Bayar Penghuni (/pay) <ExternalLink className="size-3" />
+            </Link>
+            <Link
+              href="/join?code=SK-DEMO26"
+              onClick={onClose}
+              className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2D8] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#5C432C] hover:bg-[#F6EFE6]"
+            >
+              Gabung Staf (/join?code=SK-DEMO26) <ExternalLink className="size-3" />
+            </Link>
+          </div>
+          <p className="text-[11px] text-stone-600">
+            Kode promo aktif saat upgrade paket di Pengaturan: <code className="font-mono font-bold text-[#2B211A]">UNAIR2026</code> (diskon 20%) atau <code className="font-mono font-bold text-[#2B211A]">EARLYBIRD50</code> (potongan Rp50.000).
+          </p>
         </div>
 
         {/* Sandbox disclaimer */}

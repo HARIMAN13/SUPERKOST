@@ -39,6 +39,8 @@ export interface UserProfile {
   full_name: string
   phone: string | null
   role: "owner" | "staff"
+  email?: string | null
+  is_platform_admin?: boolean
 }
 
 export interface VendorItem {
@@ -64,7 +66,7 @@ export interface ActivityItem {
 
 export interface Subscription {
   planCode: "trial" | "monthly" | "yearly"
-  status: "trialing" | "active" | "paused" | "past_due"
+  status: "trialing" | "active" | "paused" | "past_due" | "suspended"
   priceAmount: number
   trialEndsAt: string
   currentPeriodEnd: string
@@ -85,7 +87,36 @@ export interface SaasInvoice {
 export interface PropertyMemberItem {
   id: string
   name: string
+  email?: string | null
   role: "owner" | "staff" | "manager"
+}
+
+export interface StaffInvitationItem {
+  id: string
+  inviteCode: string
+  invitedEmail: string
+  role: "manager" | "staff"
+  status: "pending" | "accepted" | "revoked"
+  createdAt: string
+}
+
+export interface SupportTicketItem {
+  id: string
+  subject: string
+  category: string
+  message: string
+  priority: "normal" | "high" | "urgent"
+  status: "open" | "in_progress" | "resolved"
+  adminReply?: string | null
+  createdAt: string
+}
+
+export interface PromoCodeItem {
+  code: string
+  description: string
+  discountType: "percent" | "fixed"
+  discountValue: number
+  isActive: boolean
 }
 
 export type Page =
@@ -123,6 +154,7 @@ export interface CheckInInput {
   deposit: number
   ktp?: string
   method: string
+  billingCycle?: "monthly" | "quarterly" | "yearly"
 }
 
 const VALID_PAGES: Page[] = [
@@ -322,8 +354,26 @@ function useStoreValue() {
   const [subscriptionsByProp, setSubscriptionsByProp] = useState<Record<string, Subscription>>({})
   const [saasInvoices, setSaasInvoices] = useState<SaasInvoice[]>([])
   const [propertyMembers, setPropertyMembers] = useState<PropertyMemberItem[]>([
-    { id: "owner-1", name: "Muhamad Maulana Rizki", role: "owner" },
-    { id: "staff-1", name: "Pak Darto (Penjaga Kost)", role: "staff" },
+    { id: "owner-1", name: "Muhamad Maulana Rizki", email: "maulana@superkost.id", role: "owner" },
+    { id: "staff-1", name: "Pak Darto (Penjaga Kost)", email: "darto.staf@superkost.id", role: "staff" },
+  ])
+  const [staffInvites, setStaffInvites] = useState<StaffInvitationItem[]>([])
+  const [supportTickets, setSupportTickets] = useState<SupportTicketItem[]>([])
+  const [promoCodes, setPromoCodes] = useState<PromoCodeItem[]>([
+    {
+      code: "UNAIR2026",
+      description: "Diskon 20% Mitra Uji Coba Kampus & Komunitas",
+      discountType: "percent",
+      discountValue: 20,
+      isActive: true,
+    },
+    {
+      code: "EARLYBIRD50",
+      description: "Potongan Langsung Rp50.000 Pembayaran Pertama",
+      discountType: "fixed",
+      discountValue: 50000,
+      isActive: true,
+    },
   ])
   const [isAuthLoading, setIsAuthLoading] = useState(true)
   const [isDataLoading, setIsDataLoading] = useState(false)
@@ -395,15 +445,40 @@ function useStoreValue() {
           return
         }
 
-        const { data: profile } = await client
+        let profile: {
+          id: string
+          full_name: string
+          phone: string | null
+          role: string
+          email?: string | null
+          is_platform_admin?: boolean
+        } | null = null
+
+        const profFull = await client
           .from("profiles")
-          .select("id, full_name, phone, role")
+          .select("id, full_name, phone, role, email, is_platform_admin")
           .eq("id", session.user.id)
           .single()
 
+        if (!profFull.error && profFull.data) {
+          profile = profFull.data
+        } else {
+          const profBasic = await client
+            .from("profiles")
+            .select("id, full_name, phone, role")
+            .eq("id", session.user.id)
+            .single()
+          profile = profBasic.data
+        }
+
         if (isMounted && profile) {
           const role = profile.role === "staff" ? "staff" : "owner"
-          setUserProfile({ ...profile, role })
+          setUserProfile({
+            ...profile,
+            role,
+            email: profile.email ?? session.user.email ?? null,
+            is_platform_admin: Boolean(profile.is_platform_admin),
+          })
           setUserRole(role)
           if (role === "staff") {
             const requested = deepLinkedPageRef.current
@@ -661,6 +736,9 @@ function useStoreValue() {
           subRes,
           saasInvRes,
           membersRes,
+          invitesRes,
+          supportRes,
+          promoRes,
         ] = await Promise.all([
           client
             .from("rooms")
@@ -737,8 +815,22 @@ function useStoreValue() {
             .order("paid_at", { ascending: false }),
           client
             .from("property_members")
-            .select("user_id, role, profiles(full_name)")
+            .select("user_id, role, profiles(full_name, email)")
             .eq("property_id", propUuid),
+          client
+            .from("staff_invitations")
+            .select("id, invite_code, invited_email, role, status, created_at")
+            .eq("property_id", propUuid)
+            .order("created_at", { ascending: false }),
+          client
+            .from("support_tickets")
+            .select("id, subject, category, message, priority, status, admin_reply, created_at")
+            .eq("property_id", propUuid)
+            .order("created_at", { ascending: false }),
+          client
+            .from("promo_codes")
+            .select("code, description, discount_type, discount_value, is_active")
+            .eq("is_active", true),
         ])
 
         if (!isMounted) return
@@ -1026,14 +1118,70 @@ function useStoreValue() {
           setPropertyMembers(
             membersRes.data.map((m) => {
               const prof = Array.isArray(m.profiles)
-                ? (m.profiles[0] as { full_name?: string } | undefined)
-                : (m.profiles as { full_name?: string } | null)
+                ? (m.profiles[0] as { full_name?: string; email?: string | null } | undefined)
+                : (m.profiles as { full_name?: string; email?: string | null } | null)
               return {
                 id: m.user_id,
                 name: prof?.full_name || (m.role === "owner" ? "Owner Kos" : "Staf Operasional"),
+                email: prof?.email ?? null,
                 role: m.role === "staff" ? "staff" : m.role === "manager" ? "manager" : "owner",
               }
             }),
+          )
+        }
+
+        if (!invitesRes.error && invitesRes.data) {
+          setStaffInvites(
+            invitesRes.data.map((inv) => ({
+              id: inv.id,
+              inviteCode: inv.invite_code,
+              invitedEmail: inv.invited_email || "-",
+              role: inv.role === "manager" ? "manager" : "staff",
+              status:
+                inv.status === "accepted"
+                  ? "accepted"
+                  : inv.status === "revoked"
+                    ? "revoked"
+                    : "pending",
+              createdAt: inv.created_at ? inv.created_at.slice(0, 10) : TODAY,
+            })),
+          )
+        }
+
+        if (!supportRes.error && supportRes.data) {
+          setSupportTickets(
+            supportRes.data.map((st) => ({
+              id: st.id,
+              subject: st.subject,
+              category: st.category,
+              message: st.message,
+              priority:
+                st.priority === "urgent"
+                  ? "urgent"
+                  : st.priority === "high"
+                    ? "high"
+                    : "normal",
+              status:
+                st.status === "resolved"
+                  ? "resolved"
+                  : st.status === "in_progress"
+                    ? "in_progress"
+                    : "open",
+              adminReply: st.admin_reply,
+              createdAt: st.created_at ? st.created_at.slice(0, 10) : TODAY,
+            })),
+          )
+        }
+
+        if (!promoRes.error && promoRes.data && promoRes.data.length > 0) {
+          setPromoCodes(
+            promoRes.data.map((pc) => ({
+              code: pc.code,
+              description: pc.description || "",
+              discountType: pc.discount_type === "fixed" ? "fixed" : "percent",
+              discountValue: Number(pc.discount_value),
+              isActive: Boolean(pc.is_active),
+            })),
           )
         }
 
@@ -1132,7 +1280,7 @@ function useStoreValue() {
         ),
     [db, propId],
   )
-  const units = db.units[propId] ?? []
+  const units = useMemo(() => db.units[propId] ?? [], [db.units, propId])
   const tickets = useMemo(
     () => db.tickets.filter((t) => t.propId === propId),
     [db, propId],
@@ -1531,6 +1679,15 @@ function useStoreValue() {
     const room = (db.rooms[propId] ?? []).find((r) => r.no === f.roomNo) || {
       price: 1500000,
     }
+    const cycleMultiplier =
+      f.billingCycle === "yearly" ? 12 : f.billingCycle === "quarterly" ? 3 : 1
+    const firstBillAmount = room.price * cycleMultiplier
+    const cycleLabel =
+      f.billingCycle === "yearly"
+        ? "Tahunan (12 Bln)"
+        : f.billingCycle === "quarterly"
+          ? "Triwulanan (3 Bln)"
+          : "Bulanan"
     const dueDay = Math.min(28, Number(f.start.slice(8, 10)))
     const tenant: Tenant = {
       id: tempId,
@@ -1569,7 +1726,7 @@ function useStoreValue() {
           roomNo: f.roomNo,
           tenantId: tempId,
           period: PERIOD,
-          amount: room.price,
+          amount: firstBillAmount,
           status: "paid",
           paidOn: TODAY,
           method: f.method,
@@ -1578,7 +1735,7 @@ function useStoreValue() {
     }))
     pushWa(f.roomNo, shortName(f.name), "Selamat Datang & Kontrak Digital", f.phone)
     notify(
-      `${f.name} check-in ke Kamar ${f.roomNo} · deposit & sewa bulan pertama tercatat`,
+      `${f.name} check-in ke Kamar ${f.roomNo} · deposit & sewa ${cycleLabel} tercatat`,
     )
 
     if (supabase && activePropertyUuid) {
@@ -1644,7 +1801,7 @@ function useStoreValue() {
             tenant_id: tenantRow.id,
             period: PERIOD,
             due_date: f.start,
-            amount: room.price,
+            amount: firstBillAmount,
             status: "paid",
             paid_on: TODAY,
             payment_method: f.method,
@@ -2249,8 +2406,19 @@ function useStoreValue() {
   const upgradeSubscription = (
     planCode: "monthly" | "yearly",
     paymentMethod: string,
+    promoCode?: string,
   ): string => {
-    const amount = planCode === "yearly" ? 1_490_000 : 149_000
+    const baseAmount = planCode === "yearly" ? 1_490_000 : 149_000
+    const normalizedPromo = promoCode?.trim().toUpperCase() || ""
+    const promo = normalizedPromo
+      ? promoCodes.find((p) => p.isActive && p.code.toUpperCase() === normalizedPromo)
+      : undefined
+    const discount = promo
+      ? promo.discountType === "percent"
+        ? Math.round((baseAmount * promo.discountValue) / 100)
+        : promo.discountValue
+      : 0
+    const amount = Math.max(0, baseAmount - discount)
     const nextEnd = addDays(TODAY, planCode === "yearly" ? 365 : 30)
     const invId = `SK-SUB-${TODAY.replace(/-/g, "").slice(2, 6)}-${String(Date.now()).slice(-4)}`
     const gatewayRef = `SBX-GW-${String(Date.now()).slice(-8)}`
@@ -2277,43 +2445,29 @@ function useStoreValue() {
     setSubscriptionsByProp((prev) => ({ ...prev, [propId]: nextSub }))
     setSaasInvoices((prev) => [nextInv, ...prev])
     notify(
-      `Paket ${planCode === "yearly" ? "Tahunan" : "Bulanan"} aktif hingga ${fmtShort(nextEnd)} · Invoice ${invId} terbit`,
+      `Paket ${planCode === "yearly" ? "Tahunan" : "Bulanan"} aktif hingga ${fmtShort(nextEnd)}${discount > 0 ? ` (hemat ${rupiah(discount)})` : ""}`,
     )
 
     if (supabase && activePropertyUuid) {
       const propUuid = activePropertyUuid
       void supabase
-        .from("subscriptions")
-        .upsert(
-          {
-            property_id: propUuid,
-            plan_code: planCode,
-            status: "active",
-            price_amount: amount,
-            trial_ends_at: subscription.trialEndsAt,
-            current_period_end: nextEnd,
-            payment_method: paymentMethod,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "property_id" },
-        )
-        .then(({ error }) => {
-          reportWriteErr("subscriptions", error)
+        .rpc("sandbox_upgrade_subscription", {
+          p_property_id: propUuid,
+          p_plan_code: planCode,
+          p_payment_method: paymentMethod,
+          p_promo_code: normalizedPromo || null,
         })
-
-      void supabase
-        .from("saas_invoices")
-        .insert({
-          id: invId,
-          property_id: propUuid,
-          plan_code: planCode,
-          amount,
-          payment_method: paymentMethod,
-          gateway_ref: gatewayRef,
-          status: "paid",
-        })
-        .then(({ error }) => {
-          reportWriteErr("saas_invoices", error)
+        .then(({ data, error }) => {
+          if (error) {
+            reportWriteErr("sandbox_upgrade_subscription", error)
+            return
+          }
+          const res = data as { ok?: boolean; error?: string } | null
+          if (res && !res.ok) {
+            notify(res.error || "Gagal memproses upgrade langganan.")
+          } else {
+            triggerRefresh()
+          }
         })
     }
 
@@ -2321,31 +2475,146 @@ function useStoreValue() {
   }
 
   const togglePauseSubscription = () => {
+    if (subscription.status === "suspended") {
+      notify("Akun disuspend oleh Pengelola SUPERKOST. Ajukan tiket bantuan di tab Dukungan.")
+      return
+    }
     const nextStatus = subscription.status === "paused" ? "active" : "paused"
     const nextSub: Subscription = { ...subscription, status: nextStatus }
     setSubscriptionsByProp((prev) => ({ ...prev, [propId]: nextSub }))
     notify(
       nextStatus === "paused"
-        ? "Langganan dijeda sementara (Pause Plan · cocok saat renovasi kos)"
+        ? "Langganan dijeda sementara (Pause Plan · mode arsip renovasi)"
         : "Langganan diaktifkan kembali",
     )
     if (supabase && activePropertyUuid) {
       void supabase
-        .from("subscriptions")
-        .upsert(
-          {
-            property_id: activePropertyUuid,
-            plan_code: nextSub.planCode,
-            status: nextStatus,
-            price_amount: nextSub.priceAmount,
-            trial_ends_at: nextSub.trialEndsAt,
-            current_period_end: nextSub.currentPeriodEnd,
-            updated_at: new Date().toISOString(),
-          },
-          { onConflict: "property_id" },
-        )
-        .then(({ error }) => {
-          reportWriteErr("subscriptions.pause", error)
+        .rpc("toggle_pause_subscription", { p_property_id: activePropertyUuid })
+        .then(({ data, error }) => {
+          if (error) {
+            reportWriteErr("toggle_pause_subscription", error)
+            return
+          }
+          const res = data as { ok?: boolean; error?: string } | null
+          if (res && !res.ok && res.error) notify(res.error)
+        })
+    }
+  }
+
+  const createStaffInvite = (email: string, role: "staff" | "manager" = "staff"): string => {
+    const cleanEmail = email.trim().toLowerCase()
+    const code = `SK-${Math.random().toString(36).slice(2, 8).toUpperCase()}`
+    const tempId = `inv-${Date.now()}`
+    setStaffInvites((prev) => [
+      {
+        id: tempId,
+        inviteCode: code,
+        invitedEmail: cleanEmail || "(Link Undangan Umum)",
+        role,
+        status: "pending",
+        createdAt: TODAY,
+      },
+      ...prev,
+    ])
+    notify(`Tautan undangan staf dibuat (${code})`)
+    if (supabase && activePropertyUuid && currentUser) {
+      void supabase
+        .from("staff_invitations")
+        .insert({
+          property_id: activePropertyUuid,
+          invite_code: code,
+          invited_email: cleanEmail || null,
+          role,
+          status: "pending",
+          created_by: currentUser.id,
+        })
+        .select("id")
+        .single()
+        .then(({ data, error }) => {
+          if (reportWriteErr("staff_invitations", error)) return
+          if (data) {
+            setStaffInvites((prev) =>
+              prev.map((x) => (x.id === tempId ? { ...x, id: data.id } : x)),
+            )
+          }
+        })
+    }
+    return code
+  }
+
+  const revokeStaffInvite = (inviteId: string) => {
+    setStaffInvites((prev) =>
+      prev.map((x) => (x.id === inviteId ? { ...x, status: "revoked" } : x)),
+    )
+    notify("Undangan staf dicabut")
+    if (supabase && activePropertyUuid) {
+      void supabase
+        .from("staff_invitations")
+        .update({ status: "revoked" })
+        .eq("id", inviteId)
+        .then(({ error }) => reportWriteErr("revokeStaffInvite", error))
+    }
+  }
+
+  const removePropertyMember = (memberUserId: string) => {
+    const target = propertyMembers.find((m) => m.id === memberUserId)
+    if (!target || target.role === "owner") {
+      notify("Akun Owner utama tidak dapat dihapus dari properti.")
+      return
+    }
+    setPropertyMembers((prev) => prev.filter((m) => m.id !== memberUserId))
+    notify(`Akses ${target.name} dicabut dari ${property.name}`)
+    if (supabase && activePropertyUuid) {
+      void supabase
+        .from("property_members")
+        .delete()
+        .eq("property_id", activePropertyUuid)
+        .eq("user_id", memberUserId)
+        .then(({ error }) => reportWriteErr("removePropertyMember", error))
+    }
+  }
+
+  const submitSupportTicket = (input: {
+    subject: string
+    category: string
+    message: string
+    priority: "normal" | "high" | "urgent"
+  }) => {
+    const tempId = `sup-${Date.now()}`
+    setSupportTickets((prev) => [
+      {
+        id: tempId,
+        subject: input.subject.trim(),
+        category: input.category,
+        message: input.message.trim(),
+        priority: input.priority,
+        status: "open",
+        createdAt: TODAY,
+      },
+      ...prev,
+    ])
+    notify("Tiket bantuan terkirim ke tim pengelola SUPERKOST HQ (/admin)")
+    if (supabase && activePropertyUuid && currentUser) {
+      void supabase
+        .from("support_tickets")
+        .insert({
+          property_id: activePropertyUuid,
+          user_id: currentUser.id,
+          subject: input.subject.trim(),
+          category: input.category,
+          message: input.message.trim(),
+          priority: input.priority,
+          status: "open",
+        })
+        .select("id")
+        .single()
+        .then(({ data, error }) => {
+          if (reportWriteErr("support_tickets", error)) return
+          if (data) {
+            setSupportTickets((prev) =>
+              prev.map((t) => (t.id === tempId ? { ...t, id: data.id } : t)),
+            )
+          }
         })
     }
   }
@@ -2483,14 +2752,7 @@ function useStoreValue() {
       }
       await supabase.from("wa_rules").insert(defaultWaRulesPayload(createdProp.id))
       await supabase.from("vendors").insert(defaultVendorsPayload(createdProp.id))
-      await supabase.from("subscriptions").insert({
-        property_id: createdProp.id,
-        plan_code: "trial",
-        status: "trialing",
-        price_amount: 0,
-        trial_ends_at: addDays(TODAY, 14),
-        current_period_end: addDays(TODAY, 14),
-      })
+      // subscriptions row is automatically provisioned by trg_property_create_trial trigger
 
       const slugId = createdProp.slug as PropId
       setPropertiesList((prev) => [
@@ -2598,6 +2860,7 @@ function useStoreValue() {
     userRole,
     setUserRole,
     isStaff,
+    isPlatformAdmin: Boolean(userProfile?.is_platform_admin),
     currentUser,
     userProfile,
     activePropertyUuid,
@@ -2616,8 +2879,15 @@ function useStoreValue() {
     subscription,
     saasInvoices: propSaasInvoices,
     propertyMembers,
+    staffInvites,
+    supportTickets,
+    promoCodes,
     upgradeSubscription,
     togglePauseSubscription,
+    createStaffInvite,
+    revokeStaffInvite,
+    removePropertyMember,
+    submitSupportTicket,
     updatePropertySettings,
     createPropertyBranch,
   }

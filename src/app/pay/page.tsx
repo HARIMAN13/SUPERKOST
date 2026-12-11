@@ -1,9 +1,9 @@
+/* eslint-disable @next/next/no-img-element */
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
-  ArrowLeft,
   BadgeCheck,
   Building2,
   Check,
@@ -12,6 +12,7 @@ import {
   Copy,
   Landmark,
   Loader2,
+  Printer,
   QrCode,
   ShieldCheck,
   Upload,
@@ -74,11 +75,12 @@ export default function TenantPayPage() {
   const [loading, setLoading] = useState(true);
   const [invoice, setInvoice] = useState<PublicInvoiceData | null>(null);
   const [isRemoteDb, setIsRemoteDb] = useState(false);
+  const [notFoundInCloud, setNotFoundInCloud] = useState(false);
   const [payTab, setPayTab] = useState<"instant" | "manual">("instant");
   const [channel, setChannel] = useState<"QRIS Dinamis" | "VA BCA" | "VA Mandiri" | "VA BRI" | "VA BNI">("QRIS Dinamis");
   const [manualBank, setManualBank] = useState("Transfer BCA");
   const [bankRef, setBankRef] = useState("");
-  const [proofPreview, setProofPreview] = useState<string | null>(null);
+  const [proofPreviewUrl, setProofPreviewUrl] = useState<string | null>(null);
   const [proofName, setProofName] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [copiedVa, setCopiedVa] = useState(false);
@@ -86,9 +88,18 @@ export default function TenantPayPage() {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   useEffect(() => {
+    return () => {
+      if (proofPreviewUrl && proofPreviewUrl.startsWith("blob:")) {
+        URL.revokeObjectURL(proofPreviewUrl);
+      }
+    };
+  }, [proofPreviewUrl]);
+
+  useEffect(() => {
     if (typeof window === "undefined") return;
     const p = new URLSearchParams(window.location.search);
-    const invId = p.get("inv") || "INV/2612/204";
+    const invParam = p.get("inv");
+    const invId = invParam || "INV/2612/204";
     const fallback: PublicInvoiceData = {
       invoice_id: invId,
       property_name: p.get("prop") || "Kost Mulyorejo Asri",
@@ -106,7 +117,7 @@ export default function TenantPayPage() {
     };
 
     async function load() {
-      if (!supabase || !p.get("inv")) {
+      if (!supabase || !invParam) {
         setInvoice(fallback);
         setLoading(false);
         return;
@@ -119,9 +130,11 @@ export default function TenantPayPage() {
           setInvoice(data as PublicInvoiceData);
           setIsRemoteDb(true);
         } else {
+          setNotFoundInCloud(true);
           setInvoice(fallback);
         }
       } catch {
+        setNotFoundInCloud(true);
         setInvoice(fallback);
       } finally {
         setLoading(false);
@@ -135,6 +148,11 @@ export default function TenantPayPage() {
 
   const submitPayment = async (mode: "instant_gateway" | "manual_proof") => {
     if (!invoice) return;
+    if (mode === "manual_proof" && !proofName && !bankRef.trim()) {
+      setErrorMsg("Unggah foto bukti transfer atau isi nomor referensi mutasi terlebih dahulu.");
+      return;
+    }
+
     setErrorMsg(null);
     setSubmitting(true);
 
@@ -186,8 +204,8 @@ export default function TenantPayPage() {
     );
     setResultMsg(
       mode === "instant_gateway"
-        ? "Pembayaran terkonfirmasi otomatis! Status tagihan kini LUNAS dan langsung tersinkron ke Cockpit Pemilik."
-        : "Bukti transfer berhasil diunggah! Menunggu verifikasi 1-klik dari Pemilik Kos.",
+        ? "Pembayaran terkonfirmasi otomatis! Status tagihan kini LUNAS dan kuitansi digital siap dicetak."
+        : "Bukti transfer berhasil dikirim! Pengelola kos akan memverifikasi pembayaran Anda maksimal 1x24 jam.",
     );
     setSubmitting(false);
   };
@@ -207,24 +225,24 @@ export default function TenantPayPage() {
   return (
     <main className="min-h-screen bg-[#FAF8F5] px-4 py-8 text-[#2B211A]">
       <div className="mx-auto max-w-md space-y-4">
-        {/* Brand Header */}
-        <div className="flex items-center justify-between">
+        {/* Clean Tenant Brand Header */}
+        <div className="flex items-center justify-between print:hidden">
           <div className="flex items-center">
             <span className="font-display text-xl font-bold tracking-[-0.04em] text-[#2B211A]">
               SUPERKOST
             </span>
             <span className="ml-1 size-1.5 rounded-full bg-[#9A7B4F]" />
-            <span className="ml-2 rounded-full bg-[#F6EFE6] px-2 py-0.5 text-[10px] font-bold text-[#5C432C]">
-              Portal Bayar Penghuni
-            </span>
           </div>
-          <Link
-            href="/app?page=billing"
-            className="inline-flex items-center gap-1 text-xs font-semibold text-[#5C432C] hover:underline"
-          >
-            <ArrowLeft className="size-3.5" /> Ke Cockpit
-          </Link>
+          <span className="rounded-full bg-[#F6EFE6] border border-[#E2D3C1] px-2.5 py-0.5 text-[10.5px] font-bold text-[#5C432C]">
+            Portal Bayar Resmi Penghuni
+          </span>
         </div>
+
+        {notFoundInCloud && (
+          <div className="rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[11.5px] text-amber-900 print:hidden">
+            <b>Mode Pratinjau Demo:</b> Nomor tagihan tidak tercatat di database cloud (simulasi lokal di browser).
+          </div>
+        )}
 
         {/* Invoice Card */}
         <section className="overflow-hidden rounded-2xl border border-[#E6E2D8] bg-white shadow-lg shadow-stone-900/5">
@@ -272,15 +290,15 @@ export default function TenantPayPage() {
                 </dd>
               </div>
               <div>
-                <dt className="text-stone-400">Sinkronisasi</dt>
+                <dt className="text-stone-400">Keamanan</dt>
                 <dd className="font-medium text-stone-700">
-                  {isRemoteDb ? "Live Supabase RPC" : "Sandbox Lokal"}
+                  {isRemoteDb ? "Terenkripsi Cloud" : "Pratinjau Sandbox"}
                 </dd>
               </div>
             </dl>
 
             {resultMsg && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900 space-y-2">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50 p-3.5 text-xs text-emerald-900 space-y-1.5 print:hidden">
                 <p className="flex items-center gap-1.5 font-bold text-emerald-800">
                   <BadgeCheck className="size-4 text-emerald-600" /> Transaksi Diproses
                 </p>
@@ -289,34 +307,52 @@ export default function TenantPayPage() {
             )}
 
             {errorMsg && (
-              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700">
+              <div className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-xs text-rose-700 print:hidden">
                 {errorMsg}
               </div>
             )}
 
             {invoice.status === "paid" ? (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-center space-y-2">
+              <div className="rounded-xl border border-emerald-200 bg-emerald-50/60 p-4 text-center space-y-2.5">
                 <CheckCircle2 className="mx-auto size-9 text-emerald-600" />
                 <p className="font-display text-base font-bold text-[#2B211A]">
-                  Tagihan Sudah Lunas
+                  Kuitansi Pembayaran Resmi — LUNAS
                 </p>
-                <p className="text-xs text-stone-600">
-                  Metode: <b>{invoice.payment_method || "Transfer / QRIS"}</b>
-                </p>
-                <Link
-                  href="/app?page=billing"
-                  className="mt-2 inline-flex w-full items-center justify-center rounded-xl bg-[#5C432C] py-2.5 text-xs font-semibold text-white hover:bg-[#483422]"
+                <div className="rounded-lg bg-white border border-emerald-100 p-3 text-left text-[11.5px] space-y-1">
+                  <p className="flex justify-between">
+                    <span className="text-stone-500">No. Invoice:</span>
+                    <span className="font-mono font-semibold">{invoice.invoice_id}</span>
+                  </p>
+                  <p className="flex justify-between">
+                    <span className="text-stone-500">Tanggal Lunas:</span>
+                    <span className="font-semibold">{fmtDate(invoice.paid_on || TODAY)}</span>
+                  </p>
+                  <p className="flex justify-between">
+                    <span className="text-stone-500">Metode:</span>
+                    <span className="font-semibold">{invoice.payment_method || "Transfer / QRIS"}</span>
+                  </p>
+                  <p className="flex justify-between border-t border-stone-100 pt-1">
+                    <span className="text-stone-500">Nominal Dibayar:</span>
+                    <span className="font-bold text-emerald-700 tabular-nums">{rupiah(invoice.amount)}</span>
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => window.print()}
+                  className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#5C432C] py-2.5 text-xs font-semibold text-white hover:bg-[#483422] print:hidden"
                 >
-                  Lihat Perubahan di Cockpit Tagihan →
-                </Link>
+                  <Printer className="size-4" /> Cetak / Simpan Kuitansi PDF
+                </button>
               </div>
             ) : (
               <>
-                {/* Payment Mode Switcher */}
-                <div className="grid grid-cols-2 rounded-xl bg-[#F3F0EA] p-1 text-xs font-semibold">
+                <div className="grid grid-cols-2 rounded-xl bg-[#F3F0EA] p-1 text-xs font-semibold print:hidden">
                   <button
                     type="button"
-                    onClick={() => setPayTab("instant")}
+                    onClick={() => {
+                      setPayTab("instant");
+                      setErrorMsg(null);
+                    }}
                     className={`rounded-lg py-2 transition-colors ${
                       payTab === "instant"
                         ? "bg-white text-[#2B211A] shadow-2xs"
@@ -327,7 +363,10 @@ export default function TenantPayPage() {
                   </button>
                   <button
                     type="button"
-                    onClick={() => setPayTab("manual")}
+                    onClick={() => {
+                      setPayTab("manual");
+                      setErrorMsg(null);
+                    }}
                     className={`rounded-lg py-2 transition-colors ${
                       payTab === "manual"
                         ? "bg-white text-[#2B211A] shadow-2xs"
@@ -339,9 +378,9 @@ export default function TenantPayPage() {
                 </div>
 
                 {payTab === "instant" ? (
-                  <div className="space-y-3">
+                  <div className="space-y-3 print:hidden">
                     <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11px] text-amber-900">
-                      <b>Mode Sandbox Gateway:</b> Simulasi QRIS Dinamis &amp; Virtual Account tanpa transaksi uang asli.
+                      <b>Mode Sandbox Gateway:</b> Simulasi pembayaran QRIS Dinamis &amp; Virtual Account tanpa transaksi uang asli.
                     </div>
                     <div className="grid grid-cols-3 gap-1.5">
                       {(["QRIS Dinamis", "VA BCA", "VA Mandiri", "VA BRI", "VA BNI"] as const).map(
@@ -409,12 +448,12 @@ export default function TenantPayPage() {
                     </button>
                   </div>
                 ) : (
-                  <div className="space-y-3">
+                  <div className="space-y-3 print:hidden">
                     <div className="rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] p-3 text-xs space-y-1">
                       <p className="font-bold text-[#5C432C] flex items-center gap-1.5">
                         <Landmark className="size-3.5" /> Rekening Tujuan Transfer Kos
                       </p>
-                      <p className="font-mono text-stone-700">{invoice.bank_account_info}</p>
+                      <p className="font-mono text-stone-700 leading-relaxed">{invoice.bank_account_info}</p>
                     </div>
 
                     <div className="grid grid-cols-2 gap-2 text-xs">
@@ -436,7 +475,7 @@ export default function TenantPayPage() {
                       </label>
                       <label className="block">
                         <span className="mb-1 block text-[11px] font-semibold text-stone-600">
-                          No. Ref Mutasi (Opsional)
+                          No. Ref Mutasi
                         </span>
                         <input
                           value={bankRef}
@@ -447,18 +486,25 @@ export default function TenantPayPage() {
                       </label>
                     </div>
 
-                    <label className="flex cursor-pointer flex-col items-center justify-center gap-1.5 rounded-xl border border-dashed border-stone-300 bg-[#FAF8F5] p-4 text-xs text-stone-500 hover:border-[#5C432C]">
-                      {proofPreview ? (
-                        <span className="font-semibold text-emerald-700">
-                          ✓ File dipilih: {proofName}
-                        </span>
+                    <label className="flex cursor-pointer flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-stone-300 bg-[#FAF8F5] p-4 text-xs text-stone-500 hover:border-[#5C432C]">
+                      {proofPreviewUrl ? (
+                        <div className="w-full space-y-2 text-center">
+                          <img
+                            src={proofPreviewUrl}
+                            alt="Pratinjau bukti transfer"
+                            className="mx-auto max-h-40 rounded-lg border border-[#E6E2D8] object-contain"
+                          />
+                          <p className="font-semibold text-emerald-700">
+                            ✓ Foto dipilih: {proofName} (klik untuk ganti)
+                          </p>
+                        </div>
                       ) : (
                         <>
                           <Upload className="size-5 text-[#5C432C]" />
                           <span className="font-semibold text-[#2B211A]">
                             Pilih Foto Struk / Screenshot m-Banking
                           </span>
-                          <span className="text-[11px]">JPG / PNG (Simulasi Upload)</span>
+                          <span className="text-[11px]">Format JPG / PNG</span>
                         </>
                       )}
                       <input
@@ -468,15 +514,19 @@ export default function TenantPayPage() {
                         onChange={(e) => {
                           const f = e.target.files?.[0];
                           if (!f) return;
+                          if (proofPreviewUrl && proofPreviewUrl.startsWith("blob:")) {
+                            URL.revokeObjectURL(proofPreviewUrl);
+                          }
                           setProofName(f.name);
-                          setProofPreview(f.name);
+                          setProofPreviewUrl(URL.createObjectURL(f));
+                          setErrorMsg(null);
                         }}
                       />
                     </label>
 
                     <button
                       type="button"
-                      disabled={submitting}
+                      disabled={submitting || (!proofName && !bankRef.trim())}
                       onClick={() => void submitPayment("manual_proof")}
                       className="flex h-11 w-full items-center justify-center gap-2 rounded-xl bg-[#5C432C] text-xs font-bold text-white hover:bg-[#483422] disabled:opacity-50"
                     >
@@ -493,10 +543,17 @@ export default function TenantPayPage() {
             )}
 
             <p className="flex items-center justify-center gap-1.5 pt-1 text-[10.5px] text-stone-400">
-              <ShieldCheck className="size-3.5 text-emerald-600" /> Dilindungi Supabase RPC Tervalidasi · Tanpa Akses Tabel Terbuka
+              <ShieldCheck className="size-3.5 text-emerald-600" /> Transaksi tervalidasi oleh sistem resmi {invoice.property_name}
             </p>
           </div>
         </section>
+
+        <div className="text-center text-[11px] text-stone-400 print:hidden">
+          Ditenagai oleh{" "}
+          <Link href="/" className="font-semibold text-[#5C432C] hover:underline">
+            SUPERKOST
+          </Link>
+        </div>
       </div>
     </main>
   );

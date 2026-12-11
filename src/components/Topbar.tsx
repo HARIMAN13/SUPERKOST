@@ -23,6 +23,7 @@ import {
   HelpCircle,
   Database,
   ShieldCheck,
+  Shield,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -152,7 +153,7 @@ export default function Topbar() {
   const unread = notifs.filter((n) => !seen[n.id]).length
 
   return (
-    <header className="sticky top-0 z-20 flex h-[64px] sm:h-[68px] items-center gap-1.5 sm:gap-2.5 border-b border-[#E6E2D8] bg-white/95 backdrop-blur-md px-2.5 sm:px-5 overflow-x-clip">
+    <header className="sticky top-0 z-20 flex h-[64px] sm:h-[68px] items-center gap-1.5 sm:gap-2.5 border-b border-[#E6E2D8] bg-white/95 backdrop-blur-md px-2.5 sm:px-5">
       {/* Desktop sidebar open/close toggle button */}
       <button
         type="button"
@@ -205,7 +206,7 @@ export default function Topbar() {
           />
         </button>
         {open === "prop" && (
-          <div className="absolute left-0 top-full mt-1.5 w-[320px] rounded-xl border border-[#E6E2D8] bg-white p-1.5 shadow-xl shadow-stone-900/10 z-50">
+          <div className="absolute left-0 top-full mt-1.5 w-[min(320px,calc(100vw-24px))] rounded-xl border border-[#E6E2D8] bg-white p-1.5 shadow-xl shadow-stone-900/10 z-50">
             <p className="px-2 pb-1 pt-1 text-[10px] font-semibold uppercase tracking-wider text-stone-400">
               Portofolio Properti
             </p>
@@ -359,18 +360,6 @@ export default function Topbar() {
           <span className="xl:hidden">{s.isLiveDb ? "Live DB" : "Demo"}</span>
         </button>
 
-        {/* Quick evaluation guide modal */}
-        <button
-          type="button"
-          onClick={() => s.openModal({ type: "guide" })}
-          title="Panduan Uji Coba & Status BaaS"
-          aria-label="Panduan Uji Coba"
-          className="hidden sm:flex h-9 sm:h-10 items-center gap-1.5 rounded-lg border border-[#E6E2D8] px-2.5 text-[12px] font-semibold text-stone-600 hover:bg-[#FAF8F5] hover:text-[#5C432C] transition-colors shrink-0"
-        >
-          <HelpCircle className="size-4 text-[#5C432C]" />
-          <span className="hidden xl:inline">Panduan</span>
-        </button>
-
         {/* Fullscreen toggle button */}
         <button
           type="button"
@@ -435,7 +424,7 @@ export default function Topbar() {
             )}
           </button>
           {open === "bell" && (
-            <div className="absolute right-0 top-full mt-1.5 w-[340px] sm:w-[360px] overflow-hidden rounded-xl border border-[#E6E2D8] bg-white shadow-xl shadow-stone-900/10 z-50">
+            <div className="fixed sm:absolute left-3 right-3 sm:left-auto sm:right-0 top-[68px] sm:top-full sm:mt-1.5 sm:w-[360px] overflow-hidden rounded-xl border border-[#E6E2D8] bg-white shadow-xl shadow-stone-900/10 z-50">
               <div className="flex items-center justify-between border-b border-[#E6E2D8] px-4 py-2.5">
                 <p className="text-[13px] font-semibold text-[#2B211A]">
                   Notifikasi
@@ -635,6 +624,17 @@ export default function Topbar() {
                     <UserCheck className="size-4 text-stone-500" />
                     <span>Pratinjau Mode Kasir Staf</span>
                   </button>
+                )}
+
+                {(s.isPlatformAdmin || !s.isLiveDb) && (
+                  <Link
+                    href="/admin"
+                    onClick={close}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[12.5px] font-semibold text-[#5C432C] hover:bg-[#F6EFE6] transition-colors"
+                  >
+                    <Shield className="size-4 text-[#C5A572]" />
+                    <span>SUPERKOST HQ (/admin)</span>
+                  </Link>
                 )}
               </div>
 

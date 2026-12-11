@@ -1,4 +1,5 @@
 import {
+  AlertTriangle,
   Building2,
   Check,
   CheckCircle2,
@@ -6,20 +7,34 @@ import {
   CreditCard,
   FileDown,
   Landmark,
+  LifeBuoy,
   Lock,
   PauseCircle,
   PlayCircle,
   Plus,
   QrCode,
+  Send,
   ShieldCheck,
   Sparkles,
+  Tag,
+  Trash2,
+  UserPlus,
   Users,
   Wallet,
 } from "lucide-react"
-import { useState } from "react"
+import { useEffect, useState } from "react"
 import { useStore } from "@/store/store"
 import { fmtDate, rupiah, TODAY } from "@/lib/data"
-import { Btn, Field, ModalShell, MoneyInput, PageHeader, Tabs, inputCls } from "../ui"
+import {
+  Btn,
+  Field,
+  ModalShell,
+  MoneyInput,
+  PageHeader,
+  SelectBox,
+  Tabs,
+  inputCls,
+} from "../ui"
 
 const VA_PREFIX: Record<string, string> = {
   "VA BCA": "39012026",
@@ -58,15 +73,30 @@ function SandboxQrSvg() {
 
 export default function SettingsPage() {
   const s = useStore()
-  const [tab, setTab] = useState<"billing" | "property" | "team">("billing")
+  const [tab, setTab] = useState<"billing" | "property" | "team" | "support">("billing")
   const [checkoutPlan, setCheckoutPlan] = useState<null | "monthly" | "yearly">(null)
   const [payChannel, setPayChannel] = useState<"QRIS Dinamis" | "VA BCA" | "VA Mandiri" | "VA BRI" | "VA BNI">("QRIS Dinamis")
+  const [promoInput, setPromoInput] = useState("")
   const [copiedVa, setCopiedVa] = useState(false)
 
-  // Property settings form
+  // Property settings form (synchronized cleanly on property switch / hydration)
   const [propName, setPropName] = useState(s.property.name)
   const [propArea, setPropArea] = useState(s.property.area)
   const [bankInfo, setBankInfo] = useState(s.property.bankInfo)
+
+  useEffect(() => {
+    setPropName(s.property.name)
+    setPropArea(s.property.area)
+    setBankInfo(s.property.bankInfo)
+  }, [s.property.name, s.property.area, s.property.bankInfo])
+
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const qTab = new URLSearchParams(window.location.search).get("tab")
+    if (qTab === "billing" || qTab === "property" || qTab === "team" || qTab === "support") {
+      setTab(qTab)
+    }
+  }, [])
 
   // Add new branch modal
   const [addingBranch, setAddingBranch] = useState(false)
@@ -78,23 +108,49 @@ export default function SettingsPage() {
   const [branchBank, setBranchBank] = useState("BCA 1234567890 a/n Pengelola Kos")
   const [branchBusy, setBranchBusy] = useState(false)
 
+  // Staff invite form
+  const [inviteEmail, setInviteEmail] = useState("")
+  const [inviteRole, setInviteRole] = useState<"staff" | "manager">("staff")
+
+  // Support ticket form
+  const [supSubject, setSupSubject] = useState("")
+  const [supCategory, setSupCategory] = useState("Billing")
+  const [supPriority, setSupPriority] = useState<"normal" | "high" | "urgent">("normal")
+  const [supMsg, setSupMsg] = useState("")
+
   const sub = s.subscription
   const statusBadge = {
     trialing: ["Trial Gratis 14 Hari", "bg-amber-50 text-amber-800 border-amber-200"],
     active: ["Aktif · Unlimited Kamar", "bg-emerald-50 text-emerald-800 border-emerald-200"],
     paused: ["Dijeda (Renovasi)", "bg-stone-100 text-stone-700 border-stone-300"],
     past_due: ["Menunggu Perpanjangan", "bg-rose-50 text-rose-700 border-rose-200"],
+    suspended: ["Disuspend Admin HQ", "bg-rose-100 text-rose-900 border-rose-300"],
   }[sub.status]
 
   const vaNumber = `${VA_PREFIX[payChannel] ?? "39012026"}081299`
+
+  const baseCheckoutPrice = checkoutPlan === "yearly" ? 1_490_000 : 149_000
+  const matchedPromo = promoInput.trim()
+    ? s.promoCodes.find(
+        (p) => p.isActive && p.code.toUpperCase() === promoInput.trim().toUpperCase(),
+      )
+    : undefined
+  const checkoutDiscount = matchedPromo
+    ? matchedPromo.discountType === "percent"
+      ? Math.round((baseCheckoutPrice * matchedPromo.discountValue) / 100)
+      : matchedPromo.discountValue
+    : 0
+  const finalCheckoutPrice = Math.max(0, baseCheckoutPrice - checkoutDiscount)
 
   const handleCheckoutComplete = () => {
     if (!checkoutPlan) return
     const invId = s.upgradeSubscription(
       checkoutPlan,
       `${payChannel} (Sandbox Gateway)`,
+      promoInput.trim() || undefined,
     )
     setCheckoutPlan(null)
+    setPromoInput("")
     s.openModal({
       type: "doc",
       doc: { kind: "saasInvoice", saasInvoiceId: invId },
@@ -105,7 +161,7 @@ export default function SettingsPage() {
     <div className="space-y-4">
       <PageHeader
         crumb="Pengaturan Bisnis & Langganan SaaS"
-        title="Langganan Platform, Cabang Properti & Akses Tim"
+        title="Langganan Platform, Cabang Properti, Tim & Bantuan"
         actions={
           <Btn onClick={() => setAddingBranch(true)}>
             <Plus className="size-4" /> Tambah Cabang Kos Baru
@@ -120,14 +176,14 @@ export default function SettingsPage() {
           items={[
             { k: "billing", label: "Langganan & Billing SaaS" },
             { k: "property", label: "Properti & Multi-Rekening" },
-            { k: "team", label: "Tim & Akses Staf (RBAC)", n: s.propertyMembers.length },
+            { k: "team", label: "Tim & Undang Staf", n: s.propertyMembers.length },
+            { k: "support", label: "Bantuan SUPERKOST HQ", n: s.supportTickets.length },
           ]}
         />
       </div>
 
       {tab === "billing" && (
         <div className="space-y-4">
-          {/* Active Subscription Status Banner */}
           <section className="rounded-xl border border-[#E2D3C1] bg-gradient-to-r from-[#F6EFE6] to-white p-5">
             <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="space-y-1.5">
@@ -153,7 +209,7 @@ export default function SettingsPage() {
                 </p>
               </div>
               <div className="flex flex-wrap items-center gap-2 shrink-0">
-                {sub.planCode !== "trial" && (
+                {sub.planCode !== "trial" && sub.status !== "suspended" && (
                   <Btn variant="secondary" onClick={s.togglePauseSubscription}>
                     {sub.status === "paused" ? (
                       <>
@@ -166,15 +222,20 @@ export default function SettingsPage() {
                     )}
                   </Btn>
                 )}
-                <Btn onClick={() => setCheckoutPlan("yearly")}>
-                  <Sparkles className="size-4 text-[#C5A572]" />{" "}
-                  {sub.planCode === "trial" ? "Aktivasi Paket Berbayar" : "Perpanjang / Ganti Paket"}
-                </Btn>
+                {sub.status === "suspended" ? (
+                  <Btn variant="danger" onClick={() => setTab("support")}>
+                    <AlertTriangle className="size-4" /> Hubungi Pengelola HQ
+                  </Btn>
+                ) : (
+                  <Btn onClick={() => setCheckoutPlan("yearly")}>
+                    <Sparkles className="size-4 text-[#C5A572]" />{" "}
+                    {sub.planCode === "trial" ? "Aktivasi Paket Berbayar" : "Perpanjang / Ganti Paket"}
+                  </Btn>
+                )}
               </div>
             </div>
           </section>
 
-          {/* Plan Cards */}
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div className="rounded-xl border border-[#E6E2D8] bg-white p-5 flex flex-col justify-between">
               <div>
@@ -259,7 +320,6 @@ export default function SettingsPage() {
             </div>
           </div>
 
-          {/* SaaS Invoices History */}
           <section className="overflow-hidden rounded-xl border border-[#E6E2D8] bg-white">
             <div className="flex items-center justify-between border-b border-[#E6E2D8] px-4 py-3">
               <h3 className="font-display text-[14px] font-bold text-[#2B211A]">
@@ -336,7 +396,7 @@ export default function SettingsPage() {
                   Profil Properti &amp; Rekening Pembayaran Sewa
                 </h2>
                 <p className="text-[11.5px] text-slate-500">
-                  Rekening di bawah otomatis tampil di portal bayar penghuni &amp; pesan WhatsApp
+                  Rekening di bawah otomatis tampil di portal bayar penghuni (/pay) &amp; pesan WhatsApp
                 </p>
               </div>
             </div>
@@ -405,7 +465,7 @@ export default function SettingsPage() {
                   >
                     <span className="font-semibold">
                       {p.name}{" "}
-                      <span className="font-normal text-stone-500">({p.rooms} Kmr)</span>
+                      <span className="font-normal text-stone-500">({p.rooms} Kamar)</span>
                     </span>
                     <button
                       type="button"
@@ -419,43 +479,154 @@ export default function SettingsPage() {
               </ul>
             </div>
             <Btn onClick={() => setAddingBranch(true)} className="w-full">
-              <Plus className="size-4" /> + Tambah Cabang Properti Kos Baru
+              <Plus className="size-4" /> Tambah Cabang Properti Kos Baru
             </Btn>
           </section>
         </div>
       )}
 
       {tab === "team" && (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          <section className="rounded-xl border border-[#E6E2D8] bg-white p-5 space-y-3">
-            <div className="flex items-center gap-2 border-b border-[#E6E2D8] pb-3">
-              <Users className="size-5 text-[#5C432C]" />
-              <h2 className="font-display text-[15px] font-bold text-[#2B211A]">
-                Anggota Pengelola {s.property.name}
-              </h2>
-            </div>
-            <ul className="divide-y divide-[#E6E2D8]">
-              {s.propertyMembers.map((m) => (
-                <li key={m.id} className="flex items-center justify-between py-3">
-                  <div>
-                    <p className="text-[13px] font-bold text-[#2B211A]">{m.name}</p>
-                    <p className="text-[11px] text-slate-500 font-mono">
-                      {m.role === "owner" ? "maulana@superkost.id" : "darto.staf@superkost.id"}
-                    </p>
-                  </div>
-                  <span
-                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
-                      m.role === "owner"
-                        ? "bg-[#5C432C] text-[#FAF8F5]"
-                        : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
-                    }`}
+        <div className="space-y-4">
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+            <section className="rounded-xl border border-[#E6E2D8] bg-white p-5 space-y-3">
+              <div className="flex items-center gap-2 border-b border-[#E6E2D8] pb-3">
+                <Users className="size-5 text-[#5C432C]" />
+                <h2 className="font-display text-[15px] font-bold text-[#2B211A]">
+                  Anggota Pengelola {s.property.name}
+                </h2>
+              </div>
+              <ul className="divide-y divide-[#E6E2D8]">
+                {s.propertyMembers.map((m) => (
+                  <li key={m.id} className="flex items-center justify-between gap-2 py-3">
+                    <div className="min-w-0">
+                      <p className="truncate text-[13px] font-bold text-[#2B211A]">{m.name}</p>
+                      <p className="truncate text-[11px] text-slate-500 font-mono">
+                        {m.email ||
+                          (m.role === "owner"
+                            ? s.currentUser?.email || "Owner Properti"
+                            : "Akun Staf Properti")}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span
+                        className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                          m.role === "owner"
+                            ? "bg-[#5C432C] text-[#FAF8F5]"
+                            : "bg-emerald-50 text-emerald-700 ring-1 ring-emerald-200"
+                        }`}
+                      >
+                        {m.role === "owner"
+                          ? "Owner / Manajer"
+                          : m.role === "manager"
+                            ? "Manajer Operasional"
+                            : "Staf Penjaga"}
+                      </span>
+                      {m.role !== "owner" && (
+                        <button
+                          type="button"
+                          onClick={() => s.removePropertyMember(m.id)}
+                          title="Cabut akses anggota"
+                          className="rounded-md p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600"
+                        >
+                          <Trash2 className="size-3.5" />
+                        </button>
+                      )}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="rounded-xl border border-[#E6E2D8] bg-white p-5 space-y-3">
+              <div className="flex items-center gap-2 border-b border-[#E6E2D8] pb-3">
+                <UserPlus className="size-5 text-[#5C432C]" />
+                <h2 className="font-display text-[15px] font-bold text-[#2B211A]">
+                  Undang Penjaga Kos / Manajer Baru
+                </h2>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-[1.3fr_1fr] gap-2.5">
+                <Field label="Email Staf (Opsional)">
+                  <input
+                    type="email"
+                    value={inviteEmail}
+                    onChange={(e) => setInviteEmail(e.target.value)}
+                    placeholder="penjaga@gmail.com"
+                    className={inputCls}
+                  />
+                </Field>
+                <Field label="Peran Akses (RBAC)">
+                  <SelectBox
+                    value={inviteRole}
+                    onChange={(v) => setInviteRole(v === "manager" ? "manager" : "staff")}
                   >
-                    {m.role === "owner" ? "Owner / Manajer" : "Staf Penjaga"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </section>
+                    <option value="staff">Staf Penjaga (Mode HP)</option>
+                    <option value="manager">Manajer Operasional</option>
+                  </SelectBox>
+                </Field>
+              </div>
+              <Btn
+                onClick={() => {
+                  s.createStaffInvite(inviteEmail, inviteRole)
+                  setInviteEmail("")
+                }}
+              >
+                <UserPlus className="size-4" /> Buat Kode &amp; Link Undangan (/join)
+              </Btn>
+
+              {s.staffInvites.length > 0 && (
+                <div className="border-t border-[#E6E2D8] pt-3 space-y-2">
+                  <p className="text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                    Riwayat Undangan ({s.staffInvites.length})
+                  </p>
+                  <ul className="space-y-1.5">
+                    {s.staffInvites.map((inv) => {
+                      const joinUrl =
+                        typeof window !== "undefined"
+                          ? `${window.location.origin}/join?code=${inv.inviteCode}`
+                          : `/join?code=${inv.inviteCode}`
+                      return (
+                        <li
+                          key={inv.id}
+                          className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] px-3 py-2 text-[11.5px]"
+                        >
+                          <div>
+                            <span className="font-mono font-bold text-[#2B211A]">
+                              {inv.inviteCode}
+                            </span>{" "}
+                            · <span className="text-stone-600">{inv.invitedEmail}</span>{" "}
+                            <span className="rounded bg-white px-1.5 py-0.5 text-[10px] font-semibold uppercase text-[#5C432C]">
+                              {inv.status}
+                            </span>
+                          </div>
+                          {inv.status === "pending" && (
+                            <div className="flex items-center gap-1.5">
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  void navigator.clipboard?.writeText(joinUrl)
+                                  s.notify(`Link undangan /join?code=${inv.inviteCode} disalin`)
+                                }}
+                                className="inline-flex items-center gap-1 rounded bg-white px-2 py-1 text-[11px] font-semibold text-[#5C432C] ring-1 ring-[#E6E2D8]"
+                              >
+                                <Copy className="size-3" /> Salin Link
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => s.revokeStaffInvite(inv.id)}
+                                className="rounded px-2 py-1 text-[11px] font-semibold text-rose-600 hover:bg-rose-50"
+                              >
+                                Cabut
+                              </button>
+                            </div>
+                          )}
+                        </li>
+                      )
+                    })}
+                  </ul>
+                </div>
+              )}
+            </section>
+          </div>
 
           <section className="rounded-xl border border-[#E6E2D8] bg-white p-5 space-y-3">
             <div className="flex items-center gap-2 border-b border-[#E6E2D8] pb-3">
@@ -464,24 +635,147 @@ export default function SettingsPage() {
                 Matriks Hak Akses (RBAC &amp; PostgreSQL RLS)
               </h2>
             </div>
-            <div className="space-y-2 text-[12px]">
-              <div className="flex items-center justify-between rounded-lg bg-[#FAF8F5] px-3 py-2">
-                <span>Denah Kamar, Check-In, Catat Tunai, Tiket &amp; Checklist</span>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-2 text-[12px]">
+              <div className="flex items-center justify-between rounded-lg bg-[#FAF8F5] px-3 py-2.5">
+                <span>Denah, Check-In, Tunai &amp; Checklist</span>
                 <span className="font-semibold text-emerald-700">Owner + Staf</span>
               </div>
-              <div className="flex items-center justify-between rounded-lg bg-[#FAF8F5] px-3 py-2">
-                <span>Rekonsiliasi Escrow Deposit &amp; Checkout Potongan</span>
+              <div className="flex items-center justify-between rounded-lg bg-[#FAF8F5] px-3 py-2.5">
+                <span>Deposit Escrow &amp; Laba Rugi</span>
                 <span className="inline-flex items-center gap-1 font-semibold text-[#5C432C]">
                   <Lock className="size-3" /> Khusus Owner
                 </span>
               </div>
-              <div className="flex items-center justify-between rounded-lg bg-[#FAF8F5] px-3 py-2">
-                <span>Arus Kas, Laporan Laba Rugi, WA Config &amp; Billing SaaS</span>
+              <div className="flex items-center justify-between rounded-lg bg-[#FAF8F5] px-3 py-2.5">
+                <span>Aktivasi Langganan SaaS</span>
                 <span className="inline-flex items-center gap-1 font-semibold text-[#5C432C]">
-                  <Lock className="size-3" /> Khusus Owner
+                  <Lock className="size-3" /> Admin HQ / RPC
                 </span>
               </div>
             </div>
+          </section>
+        </div>
+      )}
+
+      {tab === "support" && (
+        <div className="grid grid-cols-1 lg:grid-cols-[1fr_1.2fr] gap-4">
+          <section className="rounded-xl border border-[#E6E2D8] bg-white p-5 space-y-3">
+            <div className="flex items-center gap-2 border-b border-[#E6E2D8] pb-3">
+              <LifeBuoy className="size-5 text-[#5C432C]" />
+              <div>
+                <h2 className="font-display text-[15px] font-bold text-[#2B211A]">
+                  Kirim Tiket Bantuan ke Pengelola SUPERKOST HQ
+                </h2>
+                <p className="text-[11.5px] text-slate-500">
+                  Terhubung langsung ke inbox Super Admin (/admin) untuk billing, migrasi data, atau kendala teknis
+                </p>
+              </div>
+            </div>
+            <Field label="Subjek Bantuan">
+              <input
+                value={supSubject}
+                onChange={(e) => setSupSubject(e.target.value)}
+                placeholder="Mis. Minta perpanjang trial 7 hari atau migrasi data Excel"
+                className={inputCls}
+              />
+            </Field>
+            <div className="grid grid-cols-2 gap-2.5">
+              <Field label="Kategori">
+                <SelectBox value={supCategory} onChange={setSupCategory}>
+                  <option>Billing</option>
+                  <option>Onboarding</option>
+                  <option>Teknis</option>
+                  <option>Data &amp; RLS</option>
+                </SelectBox>
+              </Field>
+              <Field label="Prioritas">
+                <SelectBox
+                  value={supPriority}
+                  onChange={(v) =>
+                    setSupPriority(
+                      v === "urgent" ? "urgent" : v === "high" ? "high" : "normal",
+                    )
+                  }
+                >
+                  <option value="normal">Normal</option>
+                  <option value="high">Tinggi</option>
+                  <option value="urgent">Mendesak (Urgent)</option>
+                </SelectBox>
+              </Field>
+            </div>
+            <Field label="Detail Pesan">
+              <textarea
+                rows={4}
+                value={supMsg}
+                onChange={(e) => setSupMsg(e.target.value)}
+                placeholder="Jelaskan kebutuhan atau kendala pada properti kos Anda..."
+                className="w-full rounded-lg border border-[#E6E2D8] bg-white px-3 py-2 text-[12.5px] outline-none focus:border-[#5C432C]"
+              />
+            </Field>
+            <Btn
+              disabled={!supSubject.trim() || !supMsg.trim()}
+              onClick={() => {
+                s.submitSupportTicket({
+                  subject: supSubject,
+                  category: supCategory,
+                  message: supMsg,
+                  priority: supPriority,
+                })
+                setSupSubject("")
+                setSupMsg("")
+              }}
+            >
+              <Send className="size-4" /> Kirim Tiket ke Tim SUPERKOST
+            </Btn>
+          </section>
+
+          <section className="rounded-xl border border-[#E6E2D8] bg-white p-5 space-y-3">
+            <div className="flex items-center justify-between border-b border-[#E6E2D8] pb-3">
+              <h2 className="font-display text-[15px] font-bold text-[#2B211A]">
+                Riwayat Tiket Bantuan Properti Ini
+              </h2>
+              <span className="text-[11px] text-stone-500">
+                {s.supportTickets.length} tiket
+              </span>
+            </div>
+            {s.supportTickets.length === 0 ? (
+              <p className="py-10 text-center text-[12px] text-stone-500">
+                Belum ada tiket bantuan yang dikirim. Gunakan formulir di sebelah kiri jika butuh bantuan tim SUPERKOST.
+              </p>
+            ) : (
+              <ul className="space-y-2.5">
+                {s.supportTickets.map((t) => (
+                  <li
+                    key={t.id}
+                    className="rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] p-3.5 space-y-1.5"
+                  >
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <p className="text-[13px] font-bold text-[#2B211A]">{t.subject}</p>
+                      <span
+                        className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                          t.status === "resolved"
+                            ? "bg-emerald-100 text-emerald-800"
+                            : t.status === "in_progress"
+                              ? "bg-amber-100 text-amber-800"
+                              : "bg-stone-200 text-stone-700"
+                        }`}
+                      >
+                        {t.status}
+                      </span>
+                    </div>
+                    <p className="text-[11px] text-stone-500">
+                      {t.category} · Prioritas {t.priority} · {fmtDate(t.createdAt)}
+                    </p>
+                    <p className="text-[12px] text-stone-700">{t.message}</p>
+                    {t.adminReply && (
+                      <div className="rounded-lg border border-emerald-200 bg-white px-3 py-2 text-[11.5px] text-emerald-900">
+                        <b>Balasan Admin SUPERKOST:</b> {t.adminReply}
+                      </div>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
         </div>
       )}
@@ -490,7 +784,7 @@ export default function SettingsPage() {
       {checkoutPlan && (
         <ModalShell
           title="Pembayaran Langganan SaaS (Sandbox Gateway)"
-          subtitle={`Upgrade ${s.property.name} ke ${checkoutPlan === "yearly" ? "Lisensi Tahunan (Rp1.490.000)" : "Lisensi Bulanan (Rp149.000)"}`}
+          subtitle={`Upgrade ${s.property.name} ke ${checkoutPlan === "yearly" ? "Lisensi Tahunan" : "Lisensi Bulanan"}`}
           icon={<Landmark className="size-[18px]" />}
           onClose={() => setCheckoutPlan(null)}
           width={560}
@@ -508,6 +802,30 @@ export default function SettingsPage() {
           <div className="space-y-4 p-5 text-[12.5px]">
             <div className="rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-[11.5px] text-amber-900">
               <b>Mode Sandbox Payment Gateway:</b> Alur pembayaran identik dengan Midtrans/Xendit (QRIS Dinamis &amp; Virtual Account), berjalan tanpa pendebetan uang asli.
+            </div>
+
+            <div>
+              <p className="mb-1.5 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-stone-500">
+                <Tag className="size-3.5 text-[#5C432C]" /> Kode Promo / Voucher (Opsional)
+              </p>
+              <div className="flex items-center gap-2">
+                <input
+                  value={promoInput}
+                  onChange={(e) => setPromoInput(e.target.value)}
+                  placeholder="Coba: UNAIR2026 atau EARLYBIRD50"
+                  className={inputCls}
+                />
+                {matchedPromo && (
+                  <span className="shrink-0 rounded-lg bg-emerald-50 border border-emerald-200 px-2.5 py-1.5 text-[11px] font-bold text-emerald-700">
+                    -{rupiah(checkoutDiscount)}
+                  </span>
+                )}
+              </div>
+              {promoInput.trim() && !matchedPromo && (
+                <p className="mt-1 text-[11px] text-stone-400">
+                  Kode tidak ditemukan atau tidak aktif.
+                </p>
+              )}
             </div>
 
             <div>
@@ -548,8 +866,13 @@ export default function SettingsPage() {
                       QRIS Dinamis · Berlaku 15:00
                     </p>
                     <p className="font-display text-[22px] font-bold text-[#2B211A] tabular-nums">
-                      {rupiah(checkoutPlan === "yearly" ? 1_490_000 : 149_000)}
+                      {rupiah(finalCheckoutPrice)}
                     </p>
+                    {checkoutDiscount > 0 && (
+                      <p className="text-[11px] text-emerald-700 font-semibold">
+                        Harga normal {rupiah(baseCheckoutPrice)} · Hemat {rupiah(checkoutDiscount)}
+                      </p>
+                    )}
                     <p className="text-[11.5px] text-slate-500">
                       Mendukung BCA Mobile, Livin&apos; Mandiri, BRImo, GoPay, OVO, Dana &amp; ShopeePay.
                     </p>
@@ -562,7 +885,7 @@ export default function SettingsPage() {
                       Nomor Virtual Account ({payChannel})
                     </span>
                     <span className="font-bold text-[#2B211A] tabular-nums">
-                      {rupiah(checkoutPlan === "yearly" ? 1_490_000 : 149_000)}
+                      {rupiah(finalCheckoutPrice)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between rounded-lg border border-[#E6E2D8] bg-white px-3 py-2.5">

@@ -19,6 +19,7 @@ import {
   Lock,
   HelpCircle,
   Settings,
+  Shield,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -233,6 +234,16 @@ export default function MobileDrawer() {
             <Home className="size-4 text-[#8C7A68]" />
             <span>Ke Halaman Depan</span>
           </Link>
+          {(s.isPlatformAdmin || !s.isLiveDb) && (
+            <Link
+              href="/admin"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#5C432C] hover:bg-[#E7E0D3]"
+            >
+              <Shield className="size-4 text-[#8A623E]" />
+              <span>SUPERKOST HQ (/admin)</span>
+            </Link>
+          )}
           <button
             type="button"
             onClick={async () => {

@@ -99,9 +99,9 @@ export default function CloudArchitectureSection() {
               <div className="flex items-start gap-3 rounded-xl bg-[#3A291A] p-3 border border-white/5">
                 <Lock className="size-4 text-[#C5A572] shrink-0 mt-0.5" />
                 <div>
-                  <p className="font-semibold text-white">Row-Level Security (18 Tabel)</p>
+                  <p className="font-semibold text-white">Row-Level Security (25 Tabel)</p>
                   <p className="text-stone-400">
-                    Setiap query disaring berdasarkan <code className="font-mono text-stone-200">property_id</code> &amp; role (<code className="font-mono text-stone-200">owner</code> vs <code className="font-mono text-stone-200">staff</code>). Akun tamu/anon diblokir total.
+                    Setiap query disaring berdasarkan <code className="font-mono text-stone-200">property_id</code> &amp; role (<code className="font-mono text-stone-200">super_admin</code>, <code className="font-mono text-stone-200">owner</code>, <code className="font-mono text-stone-200">staff</code>). Akun anon hanya mengakses RPC tagihan spesifik.
                   </p>
                 </div>
               </div>

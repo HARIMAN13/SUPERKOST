@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react"
 import Link from "next/link"
-import { AlertTriangle, BookOpen, Database, RefreshCw, X } from "lucide-react"
+import { AlertTriangle, Ban, BookOpen, Database, PauseCircle, RefreshCw, Sparkles, X } from "lucide-react"
 import { StoreProvider, useStore } from "@/store/store";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
@@ -26,7 +26,7 @@ import TicketModal from "./modals/TicketModal";
 import RoomActionModal from "./modals/RoomActionModal";
 import DocumentModal from "./modals/DocumentModal";
 import DemoGuideModal from "./modals/DemoGuideModal";
-import { rupiah } from "@/lib/data";
+import { rupiah, TODAY } from "@/lib/data";
 
 function Shell() {
   const s = useStore();
@@ -43,6 +43,10 @@ function Shell() {
   const closeModal = useCallback(() => openModal(null), [openModal]);
   const [bannerDismissed, setBannerDismissed] = useState(false);
   const m = s.modal;
+  const subStatus = s.subscription.status;
+  const isTrialExpired =
+    subStatus === "trialing" && s.subscription.trialEndsAt < TODAY;
+  const isSuspendedLock = subStatus === "suspended" && s.page !== "settings";
 
   const page = {
     dashboard: <DashboardPage />,
@@ -152,6 +156,42 @@ function Shell() {
             </div>
           </div>
         )}
+        {subStatus === "paused" && !s.isStaff && (
+          <div className="border-b border-stone-300 bg-stone-100 px-3 sm:px-6 py-2 text-[11.5px] text-stone-800">
+            <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <PauseCircle className="size-3.5 text-amber-700 shrink-0" />
+                Mode Pause Plan (Renovasi): Langganan sedang dijeda sementara.
+              </span>
+              <button
+                type="button"
+                onClick={() => s.navigate("settings")}
+                className="rounded-md bg-[#5C432C] px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-[#483422]"
+              >
+                Aktifkan Kembali / Billing →
+              </button>
+            </div>
+          </div>
+        )}
+        {(subStatus === "past_due" || isTrialExpired) && !s.isStaff && (
+          <div className="border-b border-rose-200 bg-rose-50 px-3 sm:px-6 py-2 text-[11.5px] text-rose-900">
+            <div className="mx-auto flex max-w-[1600px] flex-wrap items-center justify-between gap-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold">
+                <Sparkles className="size-3.5 text-rose-600 shrink-0" />
+                {isTrialExpired
+                  ? "Masa Trial Gratis 14 Hari telah berakhir. Aktivasi paket untuk menjaga akses penuh."
+                  : "Tagihan perpanjangan SaaS menunggu pembayaran."}
+              </span>
+              <button
+                type="button"
+                onClick={() => s.navigate("settings")}
+                className="rounded-md bg-rose-600 px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-rose-700"
+              >
+                Perpanjang Paket Sekarang →
+              </button>
+            </div>
+          </div>
+        )}
         <main
           key={`${s.page}-${s.propId}`}
           className="p-3 sm:p-6 flex-1 max-w-[1600px] w-full mx-auto animate-fade-in"
@@ -165,6 +205,36 @@ function Shell() {
                 ))}
               </div>
               <div className="h-96 rounded-xl border border-[#E6E2D8] bg-white p-4" />
+            </div>
+          ) : isSuspendedLock ? (
+            <div className="mx-auto my-10 max-w-lg rounded-2xl border border-rose-200 bg-white p-7 text-center shadow-lg space-y-4">
+              <span className="mx-auto flex size-12 items-center justify-center rounded-full bg-rose-50 text-rose-600">
+                <Ban className="size-6" />
+              </span>
+              <h2 className="font-display text-xl font-bold text-[#2B211A]">
+                Akses Properti Ditangguhkan Sementara
+              </h2>
+              <p className="text-xs leading-relaxed text-stone-600">
+                Langganan properti <b>{s.property.name}</b> berstatus <b>Suspended</b> oleh tim Pengelola SUPERKOST HQ. Silakan buka halaman Pengaturan &amp; Bantuan untuk mengajukan pemulihan akun atau pelunasan.
+              </p>
+              <div className="flex flex-wrap justify-center gap-2 pt-2">
+                {!s.isStaff && (
+                  <button
+                    type="button"
+                    onClick={() => s.navigate("settings")}
+                    className="rounded-xl bg-[#5C432C] px-4 py-2.5 text-xs font-semibold text-white hover:bg-[#483422]"
+                  >
+                    Buka Pengaturan &amp; Tiket Bantuan
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={s.signOut}
+                  className="rounded-xl border border-[#E6E2D8] px-4 py-2.5 text-xs font-semibold text-stone-700 hover:bg-stone-50"
+                >
+                  Keluar Akun
+                </button>
+              </div>
             </div>
           ) : (
             page
