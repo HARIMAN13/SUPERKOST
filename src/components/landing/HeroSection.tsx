@@ -40,31 +40,34 @@ export default function HeroSection() {
           {/* CTA Buttons */}
           <div className="mt-7 flex flex-col sm:flex-row items-center justify-center gap-3.5">
             <Link
-              href="/register"
+              href="/login"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2.5 rounded-xl bg-[#5C432C] px-6.5 py-3.5 text-sm font-semibold text-[#FAF8F5] shadow-md shadow-stone-900/10 hover:bg-[#483422] transition-all"
             >
-              Mulai Uji Coba Gratis 14 Hari
+              Masuk Live Cloud App (Supabase)
               <ArrowRight className="size-4 text-[#C5A572]" />
             </Link>
             <Link
               href="/app"
               className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl border border-stone-300 bg-white px-6.5 py-3.5 text-sm font-semibold text-[#2B211A] shadow-2xs hover:border-stone-400 hover:bg-stone-50 transition-all"
             >
-              Buka Live Cockpit Demo
+              Coba Sandbox Demo (Tanpa Login)
               <ArrowUpRight className="size-4 text-stone-500" />
             </Link>
           </div>
 
           {/* Micro trust indicators — Visible above the fold at 100% zoom */}
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-5 sm:gap-8 text-xs font-medium text-stone-500">
+          <div className="mt-6 flex flex-wrap items-center justify-center gap-4 sm:gap-7 text-xs font-medium text-stone-500">
             <span className="flex items-center gap-1.5">
-              <Check className="size-3.5 text-[#5C432C]" /> Tanpa Kartu Kredit
+              <Check className="size-3.5 text-[#5C432C]" /> 0% Komisi · Unlimited Kamar
             </span>
             <span className="flex items-center gap-1.5">
-              <Check className="size-3.5 text-[#5C432C]" /> WhatsApp Gateway Resmi
+              <Check className="size-3.5 text-[#5C432C]" /> Cloud DB Supabase + RLS
             </span>
             <span className="flex items-center gap-1.5">
               <Check className="size-3.5 text-[#5C432C]" /> Mode Staf Ramah HP
+            </span>
+            <span className="flex items-center gap-1.5">
+              <Check className="size-3.5 text-[#5C432C]" /> 14-Day Assisted Onboarding
             </span>
           </div>
         </div>
@@ -85,7 +88,7 @@ export default function HeroSection() {
               <div className="flex items-center gap-2 text-xs font-medium text-stone-600">
                 <span className="inline-flex size-2 rounded-full bg-emerald-700" />
                 <span className="text-[11px] font-semibold text-stone-700">
-                  Penjadwalan Otomatis · 08:00 WIB
+                  Supabase Cloud · RLS Active
                 </span>
               </div>
             </div>
@@ -107,7 +110,7 @@ export default function HeroSection() {
                 </div>
                 <div className="rounded-xl bg-[#4D3825] border border-white/[0.08] p-4">
                   <p className="text-[11px] text-stone-400 font-medium uppercase tracking-wider">
-                    Arus Kas Masuk (Nov)
+                    Arus Kas Masuk (Des)
                   </p>
                   <p className="font-display text-xl sm:text-2xl font-bold text-[#FAF8F5] mt-1.5">
                     Rp36.250.000
@@ -132,10 +135,10 @@ export default function HeroSection() {
                     Pemeliharaan Unit
                   </p>
                   <p className="font-display text-xl sm:text-2xl font-bold text-stone-200 mt-1.5">
-                    1 Unit AC
+                    3 Unit AC
                   </p>
                   <p className="text-[11px] text-amber-400/90 mt-1">
-                    Kamar 204 · Jadwal Servis
+                    Siklus 5 Bln · Kmr 105 &amp; 204
                   </p>
                 </div>
               </div>

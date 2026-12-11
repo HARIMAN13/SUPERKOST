@@ -22,6 +22,7 @@ import {
   Minimize2,
   HelpCircle,
   Database,
+  ShieldCheck,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -151,7 +152,7 @@ export default function Topbar() {
   const unread = notifs.filter((n) => !seen[n.id]).length
 
   return (
-    <header className="sticky top-0 z-20 flex h-[68px] items-center gap-2.5 sm:gap-3 border-b border-[#E6E2D8] bg-white/95 backdrop-blur-md px-3 sm:px-5">
+    <header className="sticky top-0 z-20 flex h-[64px] sm:h-[68px] items-center gap-1.5 sm:gap-2.5 border-b border-[#E6E2D8] bg-white/95 backdrop-blur-md px-2.5 sm:px-5 overflow-x-clip">
       {/* Desktop sidebar open/close toggle button */}
       <button
         type="button"
@@ -178,22 +179,22 @@ export default function Topbar() {
       </button>
 
       {/* Property switcher */}
-      <div ref={propRef} className="relative shrink-0">
+      <div ref={propRef} className="relative min-w-0 shrink-0">
         <button
           onClick={() => setOpen(open === "prop" ? null : "prop")}
-          className="flex items-center gap-2 sm:gap-2.5 rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] py-1.5 pl-1.5 pr-2.5 sm:pr-3 hover:border-stone-300 transition-colors"
+          className="flex items-center gap-1.5 sm:gap-2.5 rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] py-1.5 pl-1.5 pr-2 sm:pr-3 hover:border-stone-300 transition-colors"
         >
           <div className="flex size-8 shrink-0 items-center justify-center rounded-md bg-[#5C432C] text-[#C5A572]">
             <Building2 className="size-4" strokeWidth={1.8} />
           </div>
           <div className="text-left hidden sm:block">
-            <p className="text-[13px] font-semibold leading-tight text-[#2B211A] truncate max-w-[180px] xl:max-w-none">
+            <p className="text-[13px] font-semibold leading-tight text-[#2B211A] truncate max-w-[155px] xl:max-w-[220px]">
               {s.property.name}{" "}
               <span className="font-normal text-stone-500">
-                ({s.rooms.length} Kamar)
+                ({s.rooms.length} Kmr)
               </span>
             </p>
-            <p className="text-[11px] leading-tight text-stone-500">
+            <p className="text-[11px] leading-tight text-stone-500 truncate max-w-[155px] xl:max-w-[220px]">
               {s.property.area}
             </p>
           </div>
@@ -248,20 +249,10 @@ export default function Topbar() {
         )}
       </div>
 
-      {/* Quick link back to landing page */}
-      <Link
-        href="/"
-        className="hidden xl:inline-flex items-center gap-1.5 rounded-lg border border-[#E6E2D8] bg-white px-3 py-2 text-xs font-semibold text-stone-600 hover:bg-[#FAF8F5] hover:text-[#2B211A] transition-colors shrink-0 whitespace-nowrap"
-        title="Kembali ke Halaman Depan"
-      >
-        <Home className="size-3.5 text-stone-500" />
-        <span>Ke Beranda</span>
-      </Link>
-
-      {/* Global search — visible on lg+ so tablet (~768-1023px) never clips right controls */}
+      {/* Global search — visible on lg+ with generous minimum width so 1440px never squeezes placeholder */}
       <div
         ref={searchWrap}
-        className="relative min-w-0 max-w-[380px] flex-1 hidden lg:block"
+        className="relative min-w-[200px] max-w-[360px] flex-1 hidden lg:block"
       >
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
         <input
@@ -372,9 +363,9 @@ export default function Topbar() {
         <button
           type="button"
           onClick={() => s.openModal({ type: "guide" })}
-          title="Panduan Uji Coba & Akun Demo"
+          title="Panduan Uji Coba & Status BaaS"
           aria-label="Panduan Uji Coba"
-          className="flex h-10 items-center gap-1.5 rounded-lg border border-[#E6E2D8] px-2.5 text-[12px] font-semibold text-stone-600 hover:bg-[#FAF8F5] hover:text-[#5C432C] transition-colors shrink-0"
+          className="hidden sm:flex h-9 sm:h-10 items-center gap-1.5 rounded-lg border border-[#E6E2D8] px-2.5 text-[12px] font-semibold text-stone-600 hover:bg-[#FAF8F5] hover:text-[#5C432C] transition-colors shrink-0"
         >
           <HelpCircle className="size-4 text-[#5C432C]" />
           <span className="hidden xl:inline">Panduan</span>
@@ -386,7 +377,7 @@ export default function Topbar() {
           onClick={toggleFullscreen}
           title={isFullscreen ? "Keluar Layar Penuh" : "Mode Layar Penuh (Full Screen)"}
           aria-label="Toggle Fullscreen"
-          className="hidden sm:flex size-10 items-center justify-center rounded-lg border border-[#E6E2D8] text-stone-600 hover:bg-[#FAF8F5] hover:text-[#5C432C] transition-colors"
+          className="hidden 2xl:flex size-10 items-center justify-center rounded-lg border border-[#E6E2D8] text-stone-600 hover:bg-[#FAF8F5] hover:text-[#5C432C] transition-colors"
         >
           {isFullscreen ? (
             <Minimize2 className="size-4" />
@@ -395,14 +386,34 @@ export default function Topbar() {
           )}
         </button>
 
-        <div className="hidden 2xl:flex items-center gap-2 rounded-lg border border-[#10B981]/25 bg-[#10B981]/[0.06] px-2.5 py-1.5 shrink-0">
-          <span className="size-2 rounded-full bg-[#10B981]" />
+        <div
+          className={`hidden 2xl:flex items-center gap-2 rounded-lg border px-2.5 py-1.5 shrink-0 ${
+            s.isLiveDb
+              ? "border-[#10B981]/25 bg-[#10B981]/[0.06]"
+              : "border-amber-200 bg-amber-50/70"
+          }`}
+        >
+          <span
+            className={`size-2 rounded-full ${
+              s.isLiveDb ? "bg-[#10B981]" : "bg-amber-500"
+            }`}
+          />
           <div className="leading-tight whitespace-nowrap">
-            <p className="text-[10px] font-medium uppercase tracking-wide text-emerald-700/80">
-              WA Auto-Billing
+            <p
+              className={`text-[10px] font-medium uppercase tracking-wide ${
+                s.isLiveDb ? "text-emerald-700/80" : "text-amber-700/80"
+              }`}
+            >
+              {s.isLiveDb ? "Supabase Cloud" : "Mode Sandbox"}
             </p>
-            <p className="text-[11.5px] font-semibold text-emerald-800">
-              Aktif (08:00 WIB)
+            <p
+              className={`text-[11.5px] font-semibold ${
+                s.isLiveDb ? "text-emerald-800" : "text-amber-900"
+              }`}
+            >
+              {s.isLiveDb
+                ? `Realtime${s.lastSyncedAt ? ` · ${s.lastSyncedAt}` : ""}`
+                : "Simulasi Lokal"}
             </p>
           </div>
         </div>
@@ -412,7 +423,7 @@ export default function Topbar() {
           <button
             onClick={() => setOpen(open === "bell" ? null : "bell")}
             aria-label="Notifikasi"
-            className={`relative flex size-10 items-center justify-center rounded-lg border border-[#E6E2D8] text-stone-600 hover:bg-[#FAF8F5] ${
+            className={`relative flex size-9 sm:size-10 items-center justify-center rounded-lg border border-[#E6E2D8] text-stone-600 hover:bg-[#FAF8F5] ${
               open === "bell" ? "bg-[#FAF8F5]" : ""
             }`}
           >
@@ -487,12 +498,13 @@ export default function Topbar() {
         <div ref={ctaRef} className="relative shrink-0">
           <button
             onClick={() => setOpen(open === "cta" ? null : "cta")}
-            className="flex h-10 items-center gap-1.5 sm:gap-2 rounded-lg bg-[#5C432C] pl-2.5 sm:pl-3.5 pr-2 sm:pr-2.5 text-[12px] sm:text-[13px] font-semibold text-[#FAF8F5] hover:bg-[#483422] shrink-0 whitespace-nowrap"
+            className="flex h-9 sm:h-10 items-center gap-1 sm:gap-2 rounded-lg bg-[#5C432C] pl-2 sm:pl-3.5 pr-1.5 sm:pr-2.5 text-[11.5px] sm:text-[13px] font-semibold text-[#FAF8F5] hover:bg-[#483422] shrink-0 whitespace-nowrap"
           >
-            <Plus className="size-4 shrink-0 text-[#C5A572]" strokeWidth={2.4} />
+            <Plus className="size-3.5 sm:size-4 shrink-0 text-[#C5A572]" strokeWidth={2.4} />
             <span className="hidden xl:inline">Entri Transaksi Baru</span>
-            <span className="xl:hidden">Transaksi</span>
-            <span className="ml-0.5 sm:ml-1 h-5 w-px bg-white/20" />
+            <span className="hidden sm:inline xl:hidden">Transaksi</span>
+            <span className="sm:hidden">Baru</span>
+            <span className="ml-0.5 sm:ml-1 h-4 sm:h-5 w-px bg-white/20" />
             <ChevronDown
               className={`size-3.5 sm:size-4 transition-transform ${
                 open === "cta" ? "rotate-180" : ""
@@ -556,9 +568,9 @@ export default function Topbar() {
           <button
             onClick={() => setOpen(open === "user" ? null : "user")}
             aria-label="Profil Pengguna"
-            className="flex items-center gap-1.5 rounded-lg p-1 hover:bg-stone-100 transition-colors"
+            className="flex items-center gap-1 rounded-lg p-0.5 sm:p-1 hover:bg-stone-100 transition-colors"
           >
-            <div className="flex size-9 items-center justify-center rounded-full bg-[#5C432C] text-[12px] font-bold text-[#C5A572] ring-2 ring-[#C5A572]/25">
+            <div className="flex size-8 sm:size-9 items-center justify-center rounded-full bg-[#5C432C] text-[11px] sm:text-[12px] font-bold text-[#C5A572] ring-2 ring-[#C5A572]/25">
               {userInitials}
             </div>
             <ChevronDown
@@ -595,13 +607,35 @@ export default function Topbar() {
                 <button
                   onClick={() => {
                     close()
-                    s.navigate("staff")
+                    s.openModal({ type: "guide" })
                   }}
                   className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[12.5px] font-medium text-stone-700 hover:bg-[#FAF8F5] transition-colors"
                 >
-                  <UserCheck className="size-4 text-stone-500" />
-                  <span>Mode Kasir Staf (Pak Darto)</span>
+                  <HelpCircle className="size-4 text-stone-500" />
+                  <span>Panduan &amp; Status BaaS</span>
                 </button>
+
+                <Link
+                  href="/connection-check"
+                  onClick={close}
+                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[12.5px] font-medium text-stone-700 hover:bg-[#FAF8F5] transition-colors"
+                >
+                  <ShieldCheck className="size-4 text-emerald-700" />
+                  <span>Cek Koneksi &amp; RLS DB</span>
+                </Link>
+
+                {!s.isStaff && s.page !== "staff" && (
+                  <button
+                    onClick={() => {
+                      close()
+                      s.navigate("staff")
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[12.5px] font-medium text-stone-700 hover:bg-[#FAF8F5] transition-colors"
+                  >
+                    <UserCheck className="size-4 text-stone-500" />
+                    <span>Pratinjau Mode Kasir Staf</span>
+                  </button>
+                )}
               </div>
 
               <div className="border-t border-stone-100 pt-1">

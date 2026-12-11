@@ -31,17 +31,19 @@ export default function RoomsPage() {
           </button>
         }
       />
-      <div className="grid grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-xl border border-[#E6E2D8] bg-white">
+      <div className="grid grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-xl border border-[#E6E2D8] bg-white divide-y lg:divide-y-0 lg:divide-x divide-[#E6E2D8]">
         {[
           [
             "Total Kamar",
             `${s.rooms.length} kamar`,
             `${[...new Set(s.rooms.map((r) => r.floor))].length} lantai`,
+            false,
           ],
           [
             "Terisi",
             `${s.stats.occupied} kamar`,
             `${s.rooms.length ? ((s.stats.occupied / s.rooms.length) * 100).toFixed(1) : "0"}% okupansi`,
+            false,
           ],
           [
             "Kosong & Siap Huni",
@@ -49,6 +51,7 @@ export default function RoomsPage() {
             s.stats.vacant
               ? "klik kartu kosong untuk check-in"
               : "okupansi penuh",
+            false,
           ],
           [
             "Tarif per Tipe",
@@ -63,14 +66,18 @@ export default function RoomsPage() {
                   .join(" · ")
               : "—",
             "ubah via drawer > Edit Tarif",
+            true,
           ],
-        ].map(([l, v, sub], i) => (
-          <div
-            key={l}
-            className={`px-4 py-3 ${i ? "border-l border-[#E6E2D8]" : ""}`}
-          >
+        ].map(([l, v, sub, isPricing]) => (
+          <div key={String(l)} className="px-3.5 sm:px-4 py-3">
             <p className="text-[11px] font-medium text-stone-500">{l}</p>
-            <p className="mt-0.5 truncate font-display text-[17px] font-bold text-[#2B211A]">
+            <p
+              className={`mt-0.5 font-display font-bold text-[#2B211A] ${
+                isPricing
+                  ? "text-[13px] sm:text-[15px] leading-snug"
+                  : "text-[16px] sm:text-[17px]"
+              }`}
+            >
               {v}
             </p>
             <p className="text-[11px] text-stone-500">{sub}</p>

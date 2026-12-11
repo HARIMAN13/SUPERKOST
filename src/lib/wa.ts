@@ -21,7 +21,7 @@ export interface OutMsg {
 
 export const QUOTA = 2000
 
-const INITIAL_RULES: Rule[] = [
+export const INITIAL_RULES: Rule[] = [
   {
     id: "h3",
     name: "Pengingat H-3 Jatuh Tempo",
@@ -70,13 +70,14 @@ const seed: [string, string, number, string, string, OutMsg["status"]][] = [
   ["mulyorejo", "09:00", 309, "Nabila Z.", "Template Hari H", "delivered"],
   ["mulyorejo", "10:00", 204, "Dimas W.", "Template Tunggakan", "delivered"],
   ["mulyorejo", "10:00", 308, "Reza M.", "Template Tunggakan", "read"],
-  ["dharmawangsa", "08:00", 102, "Rendra P.", "Template Tunggakan", "delivered"],
-  ["dharmawangsa", "09:00", 101, "Nadia K.", "Kuitansi Lunas Digital", "read"],
+  ["dharmawangsa", "08:00", 101, "Dian N.", "Kuitansi Lunas Digital", "read"],
+  ["dharmawangsa", "10:00", 105, "Adi S.", "Template Tunggakan", "delivered"],
   ["sukolilo", "08:00", 104, "Bintang R.", "Template H-3", "read"],
 ]
 
 export const shortName = (n = "") => {
-  const w = n.replace("Muhammad ", "").split(" ")
+  const w = n.replace("Muhammad ", "").split(" ").filter(Boolean)
+  if (!w.length) return ""
   return w.length > 1 ? `${w[0]} ${w[1][0]}.` : w[0]
 }
 
@@ -100,8 +101,8 @@ export function useWhatsApp() {
   const push = useCallback((msgs: Omit<OutMsg, "id" | "status">[]) => {
     const ids = msgs.map(() => nextId.current++)
     setOutbox((o) => [
-      ...o,
       ...msgs.map((m, i) => ({ ...m, id: ids[i], status: "sending" as const })),
+      ...o,
     ])
     setUsed((u) => u + msgs.length)
     window.setTimeout(
@@ -111,11 +112,39 @@ export function useWhatsApp() {
             ids.includes(m.id) ? { ...m, status: "delivered" } : m,
           ),
         ),
-      1600,
+      1400,
     )
   }, [])
 
-  return { rules, setRules, outbox, used, push }
+  const hydrate = useCallback((remoteRules?: Rule[], remoteOutbox?: OutMsg[]) => {
+    if (remoteRules && remoteRules.length > 0) {
+      setRules(remoteRules)
+    } else {
+      setRules(INITIAL_RULES)
+    }
+    if (remoteOutbox) {
+      setOutbox(remoteOutbox)
+      setUsed(1840 + remoteOutbox.length)
+    }
+  }, [])
+
+  const reset = useCallback(() => {
+    setRules(INITIAL_RULES)
+    setOutbox(
+      seed.map(([propId, time, room, name, tpl, status], id) => ({
+        id,
+        propId,
+        time,
+        room,
+        name,
+        tpl,
+        status,
+      })),
+    )
+    setUsed(1840)
+  }, [])
+
+  return { rules, setRules, outbox, setOutbox, used, push, hydrate, reset }
 }
 
 export type WhatsAppState = ReturnType<typeof useWhatsApp>

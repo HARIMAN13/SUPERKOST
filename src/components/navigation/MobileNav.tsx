@@ -275,7 +275,7 @@ export default function MobileNav() {
                   }`}
               >
                 <Icon className="size-[19px]" strokeWidth={1.9} />
-                {slot.badge && (
+                {!isCurrent && slot.badge && (
                   <span className="absolute -top-1 -right-2.5 flex size-4 items-center justify-center rounded-full bg-[#F43F5E] text-[9px] font-extrabold text-white">
                     {slot.badge}
                   </span>

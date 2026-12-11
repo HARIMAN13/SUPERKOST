@@ -16,12 +16,16 @@ import {
   Check,
   Home,
   LogOut,
+  Lock,
+  HelpCircle,
 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useStore, type Page, type FinanceTab } from "@/store/store";
 import { useState } from "react";
 
 export default function MobileDrawer() {
+  const router = useRouter();
   const s = useStore();
   const { page, financeTab, mobileMenuOpen, setMobileMenuOpen } = s;
   const [showPropPicker, setShowPropPicker] = useState(false);
@@ -33,6 +37,7 @@ export default function MobileDrawer() {
     label: string;
     page: Page;
     tab?: FinanceTab;
+    ownerOnly?: boolean;
   }[] = [
     {
       icon: LayoutDashboard,
@@ -58,18 +63,21 @@ export default function MobileDrawer() {
       icon: Vault,
       label: "Rekonsiliasi Deposit",
       page: "deposits",
+      ownerOnly: true,
     },
     {
       icon: ArrowLeftRight,
       label: "Arus Kas & Biaya",
       page: "finance",
       tab: "kas",
+      ownerOnly: true,
     },
     {
       icon: FileBarChart,
       label: "Laporan Laba Rugi",
       page: "finance",
       tab: "laba",
+      ownerOnly: true,
     },
     {
       icon: Wrench,
@@ -85,6 +93,7 @@ export default function MobileDrawer() {
       icon: MessageSquareText,
       label: "WhatsApp Gateway",
       page: "whatsapp",
+      ownerOnly: true,
     },
   ];
 
@@ -165,17 +174,20 @@ export default function MobileDrawer() {
           {items.map((it) => {
             const Icon = it.icon;
             const on = page === it.page && (!it.tab || it.tab === financeTab);
+            const locked = Boolean(s.isStaff && it.ownerOnly);
             return (
               <button
                 key={it.label}
                 onClick={() => {
                   s.navigate(it.page, it.tab);
-                  setMobileMenuOpen(false);
+                  if (!locked) setMobileMenuOpen(false);
                 }}
                 className={`flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-xs font-medium transition-colors ${
                   on
                     ? "bg-[#5C432C] text-[#FAF8F5] font-semibold shadow-sm"
-                    : "text-[#524336] hover:bg-[#E7E0D3]/80 hover:text-[#2B211A]"
+                    : locked
+                      ? "text-[#8C7A68]/70 hover:bg-[#E7E0D3]/50"
+                      : "text-[#524336] hover:bg-[#E7E0D3]/80 hover:text-[#2B211A]"
                 }`}
               >
                 <Icon
@@ -183,13 +195,29 @@ export default function MobileDrawer() {
                   strokeWidth={1.8}
                 />
                 <span className="min-w-0 flex-1 truncate">{it.label}</span>
+                {locked && (
+                  <span className="inline-flex items-center gap-0.5 rounded bg-[#EAE3D7] px-1.5 py-0.5 text-[9px] font-semibold text-[#7A6857]">
+                    <Lock className="size-2.5" /> Owner
+                  </span>
+                )}
               </button>
             );
           })}
         </nav>
 
         {/* Footer info */}
-        <div className="border-t border-[#E4DDD0] p-3 space-y-1.5 bg-[#EAE3D7]/35">
+        <div className="border-t border-[#E4DDD0] p-3 space-y-1 bg-[#EAE3D7]/35">
+          <button
+            type="button"
+            onClick={() => {
+              setMobileMenuOpen(false);
+              s.openModal({ type: "guide" });
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-[#5C432C] hover:bg-[#E7E0D3]"
+          >
+            <HelpCircle className="size-4 text-[#5C432C]" />
+            <span>Panduan &amp; Status Sistem</span>
+          </button>
           <Link
             href="/"
             onClick={() => setMobileMenuOpen(false)}
@@ -198,14 +226,18 @@ export default function MobileDrawer() {
             <Home className="size-4 text-[#8C7A68]" />
             <span>Ke Halaman Depan</span>
           </Link>
-          <Link
-            href="/login"
-            onClick={() => setMobileMenuOpen(false)}
-            className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-rose-700 hover:bg-rose-500/10"
+          <button
+            type="button"
+            onClick={async () => {
+              await s.signOut();
+              setMobileMenuOpen(false);
+              router.push("/login");
+            }}
+            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-500/10"
           >
             <LogOut className="size-4 text-rose-600" />
             <span>Keluar Akun (Logout)</span>
-          </Link>
+          </button>
         </div>
       </div>
     </div>

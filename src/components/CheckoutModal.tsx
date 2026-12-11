@@ -27,22 +27,23 @@ interface Item {
   charged: boolean
   custom?: boolean
   photo?: string
+  photoUrl?: string
 }
 
 const SEED: Omit<Item, "id">[] = [
   {
     name: "Duplikat Kunci Pintu Kamar",
-    cond: "Hilang / Tidak Kembali",
-    tone: "danger",
-    amount: 50_000,
-    charged: true,
+    cond: "Lengkap & Utuh",
+    tone: "ok",
+    amount: 0,
+    charged: false,
   },
   {
     name: "Dinding Kamar Tidur",
-    cond: "Baret & Perlu Cat Ulang",
-    tone: "warn",
-    amount: 150_000,
-    charged: true,
+    cond: "Bersih & Utuh",
+    tone: "ok",
+    amount: 0,
+    charged: false,
   },
   {
     name: "Remote AC & Unit Pendingin",
@@ -94,7 +95,7 @@ export default function CheckoutModal({
     r: Room,
     refund: number,
     c: {
-      deductions: { name: string; amount: number }[]
+      deductions: { name: string; amount: number; photoUrl?: string }[]
       bank: string
       account: string
     },
@@ -188,11 +189,12 @@ export default function CheckoutModal({
             .map((i) => ({
               name: i.name || "Kerusakan lain",
               amount: i.amount,
+              photoUrl: i.photoUrl,
             })),
           bank,
           account,
         }),
-      700,
+      600,
     )
   }
 
@@ -269,8 +271,8 @@ export default function CheckoutModal({
               title="Rincian Potongan Kerusakan"
               hint="Isi nominal sesuai kondisi saat inspeksi keluar"
             />
-            <div className="overflow-hidden rounded-xl border border-[#E6E2D8]">
-              <table className="w-full text-[12.5px]">
+            <div className="overflow-x-auto rounded-xl border border-[#E6E2D8]">
+              <table className="w-full min-w-[560px] text-[12.5px]">
                 <thead className="bg-[#FAF8F5] text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-500">
                   <tr className="border-b border-[#E6E2D8]">
                     <th className="px-4 py-2">Jenis Inventaris / Kerusakan</th>
@@ -330,11 +332,16 @@ export default function CheckoutModal({
                                 type="file"
                                 accept="image/*"
                                 className="hidden"
-                                onChange={(e) =>
+                                onChange={async (e) => {
+                                  const f = e.target.files?.[0]
+                                  if (!f) return
+                                  patch(it.id, { photo: "Mengunggah..." })
+                                  const url = await store.uploadEvidence("damage-evidence", f)
                                   patch(it.id, {
-                                    photo: e.target.files?.[0]?.name,
+                                    photo: f.name,
+                                    photoUrl: url ?? undefined,
                                   })
-                                }
+                                }}
                               />
                             </label>
                           )}
@@ -376,23 +383,56 @@ export default function CheckoutModal({
                   ))}
                 </tbody>
               </table>
-              <button
-                onClick={addItem}
-                className="flex w-full items-center gap-1.5 border-t border-dashed border-[#E6E2D8] px-4 py-2.5 text-[12px] font-semibold text-[#5C432C] hover:bg-[#F6EFE6]"
-              >
-                <Plus className="size-3.5" strokeWidth={2.6} /> Tambah Item
-                Kerusakan Fisik Lainnya
-                <span className="flex items-center gap-1 font-medium text-slate-400">
-                  (<Camera className="size-3" /> Upload Foto Bukti)
-                </span>
-              </button>
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-dashed border-[#E6E2D8] px-4 py-2.5">
+                <button
+                  type="button"
+                  onClick={addItem}
+                  className="flex items-center gap-1.5 text-[12px] font-semibold text-[#5C432C] hover:underline"
+                >
+                  <Plus className="size-3.5" strokeWidth={2.6} /> Tambah Item
+                  Kerusakan Lainnya
+                  <span className="flex items-center gap-1 font-medium text-slate-400">
+                    (<Camera className="size-3" /> Foto Bukti)
+                  </span>
+                </button>
+                <div className="flex flex-wrap gap-1.5 text-[11px]">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch(0, {
+                        charged: true,
+                        amount: 50_000,
+                        tone: "danger",
+                        cond: "Hilang / Tidak Kembali",
+                      })
+                    }
+                    className="rounded-md border border-[#E2D3C1] bg-[#FAF8F5] px-2 py-0.5 font-medium text-[#5C432C] hover:bg-[#F6EFE6]"
+                  >
+                    + Kunci Hilang (Rp50rb)
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      patch(1, {
+                        charged: true,
+                        amount: 150_000,
+                        tone: "warn",
+                        cond: "Baret & Perlu Cat Ulang",
+                      })
+                    }
+                    className="rounded-md border border-[#E2D3C1] bg-[#FAF8F5] px-2 py-0.5 font-medium text-[#5C432C] hover:bg-[#F6EFE6]"
+                  >
+                    + Cat Dinding (Rp150rb)
+                  </button>
+                </div>
+              </div>
             </div>
           </section>
 
           {/* Step 3 */}
           <section>
             <Step n={3} title="Kalkulasi Settlement Otomatis" />
-            <div className="grid grid-cols-[1fr_auto_1.1fr] items-center gap-5 rounded-xl border border-[#E2D3C1] bg-[#F6EFE6] px-5 py-4">
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_auto_1.1fr] items-center gap-4 sm:gap-5 rounded-xl border border-[#E2D3C1] bg-[#F6EFE6] px-4 sm:px-5 py-4">
               <dl className="space-y-2 text-[12.5px]">
                 <div className="flex justify-between gap-3">
                   <dt className="text-slate-600">Deposit Awal</dt>
@@ -414,7 +454,7 @@ export default function CheckoutModal({
                   dipotong · dihitung real-time
                 </p>
               </dl>
-              <span className="h-full w-px bg-[#E2D3C1]" />
+              <span className="hidden sm:block h-full w-px bg-[#E2D3C1]" />
               <div>
                 <p className="text-[11.5px] font-medium text-[#5C432C]">
                   {refund >= 0
@@ -435,7 +475,7 @@ export default function CheckoutModal({
           {/* Step 4 */}
           <section>
             <Step n={4} title="Rekening Tujuan Pengembalian" />
-            <div className="grid grid-cols-[0.8fr_1.2fr] gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-[0.8fr_1.2fr] gap-3">
               <label className="block">
                 <span className="mb-1 block text-[11.5px] font-medium text-slate-600">
                   Bank Tujuan
@@ -482,28 +522,30 @@ export default function CheckoutModal({
         </div>
 
         {/* Footer */}
-        <footer className="flex items-center gap-3 border-t border-[#E6E2D8] bg-[#FAF8F5] px-6 py-3.5">
-          <button
-            onClick={onClose}
-            className="h-10 rounded-lg border border-[#E6E2D8] bg-white px-5 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"
-          >
-            Batal
-          </button>
-          <p className="flex flex-1 items-center gap-1.5 text-[11px] text-slate-500">
+        <footer className="flex flex-col sm:flex-row sm:items-center gap-2.5 sm:gap-3 border-t border-[#E6E2D8] bg-[#FAF8F5] px-4 sm:px-6 py-3.5">
+          <div className="flex items-center gap-2 sm:order-1">
+            <button
+              onClick={onClose}
+              className="h-10 rounded-lg border border-[#E6E2D8] bg-white px-5 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"
+            >
+              Batal
+            </button>
+          </div>
+          <p className="flex flex-1 items-center gap-1.5 text-[11px] text-slate-500 sm:order-2">
             <Info className="size-3.5 shrink-0 text-slate-400" /> Berita acara
-            ditandatangani digital & dikirim ke WA penghuni.
+            ditandatangani digital &amp; dikirim ke WA penghuni.
           </p>
           <button
             onClick={confirm}
             disabled={busy}
-            className="flex h-10 items-center gap-2 rounded-lg bg-[#5C432C] px-4 text-[12.5px] font-semibold text-white hover:bg-[#5C432C] disabled:opacity-80"
+            className="sm:order-3 flex h-10 w-full sm:w-auto items-center justify-center gap-2 rounded-lg bg-[#5C432C] px-4 text-[12px] sm:text-[12.5px] font-semibold text-white hover:bg-[#483422] disabled:opacity-80"
           >
             {busy ? (
               <Loader2 className="size-4 animate-spin" />
             ) : (
-              <Printer className="size-4" />
+              <Printer className="size-4 shrink-0" />
             )}
-            Konfirmasi Pengembalian & Cetak Berita Acara PDF
+            <span>Konfirmasi &amp; Cetak Berita Acara PDF</span>
           </button>
         </footer>
       </div>

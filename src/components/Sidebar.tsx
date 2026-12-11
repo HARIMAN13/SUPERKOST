@@ -12,6 +12,7 @@ import {
   Home,
   LogOut,
   PanelLeftClose,
+  Lock,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -43,6 +44,7 @@ export default function Sidebar() {
     label: string
     page: Page
     tab?: FinanceTab
+    ownerOnly?: boolean
   }[] = [
     {
       icon: LayoutDashboard,
@@ -68,18 +70,21 @@ export default function Sidebar() {
       icon: Vault,
       label: "Rekonsiliasi Deposit",
       page: "deposits",
+      ownerOnly: true,
     },
     {
       icon: ArrowLeftRight,
       label: "Arus Kas & Biaya",
       page: "finance",
       tab: "kas",
+      ownerOnly: true,
     },
     {
       icon: FileBarChart,
       label: "Laporan Laba Rugi",
       page: "finance",
       tab: "laba",
+      ownerOnly: true,
     },
     {
       icon: Wrench,
@@ -95,6 +100,7 @@ export default function Sidebar() {
       icon: MessageSquareText,
       label: "WhatsApp Gateway",
       page: "whatsapp",
+      ownerOnly: true,
     },
   ]
 
@@ -130,6 +136,7 @@ export default function Sidebar() {
           {items.map((it) => {
             const Icon = it.icon
             const on = page === it.page && (!it.tab || it.tab === financeTab)
+            const locked = Boolean(s.isStaff && it.ownerOnly)
             return (
               <li key={it.label}>
                 <button
@@ -137,7 +144,9 @@ export default function Sidebar() {
                   className={`group flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[12px] font-medium transition-all ${
                     on
                       ? "bg-[#5C432C] text-[#FAF8F5] font-semibold shadow-sm"
-                      : "text-[#524336] hover:bg-[#E7E0D3]/80 hover:text-[#2B211A]"
+                      : locked
+                        ? "text-[#8C7A68]/70 hover:bg-[#E7E0D3]/50"
+                        : "text-[#524336] hover:bg-[#E7E0D3]/80 hover:text-[#2B211A]"
                   }`}
                 >
                   <Icon
@@ -149,6 +158,11 @@ export default function Sidebar() {
                     strokeWidth={1.8}
                   />
                   <span className="min-w-0 flex-1 truncate">{it.label}</span>
+                  {locked && (
+                    <span className="inline-flex items-center gap-0.5 rounded bg-[#EAE3D7] px-1.5 py-0.5 text-[9px] font-semibold text-[#7A6857]">
+                      <Lock className="size-2.5" /> Owner
+                    </span>
+                  )}
                 </button>
               </li>
             )

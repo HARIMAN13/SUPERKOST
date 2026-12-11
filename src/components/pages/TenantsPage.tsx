@@ -51,7 +51,7 @@ export default function TenantsPage() {
         title="Direktori Penghuni & Kontrak Aktif"
         actions={
           <>
-            <div className="relative w-[280px]">
+            <div className="relative w-full sm:w-[280px]">
               <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
               <input
                 value={q}
@@ -103,7 +103,7 @@ export default function TenantsPage() {
         }
       />
 
-      <div className="grid grid-cols-4 overflow-hidden rounded-xl border border-[#E6E2D8] bg-white">
+      <div className="grid grid-cols-2 lg:grid-cols-4 overflow-hidden rounded-xl border border-[#E6E2D8] bg-white divide-y lg:divide-y-0 lg:divide-x divide-[#E6E2D8]">
         {[
           [
             "Penghuni Aktif",
@@ -138,11 +138,8 @@ export default function TenantsPage() {
             `${past.length} penghuni`,
             "deposit sudah direkonsiliasi",
           ],
-        ].map(([l, v, sub], i) => (
-          <div
-            key={l}
-            className={`px-4 py-3 ${i ? "border-l border-[#E6E2D8]" : ""}`}
-          >
+        ].map(([l, v, sub]) => (
+          <div key={l} className="px-4 py-3">
             <p className="text-[11px] font-medium text-slate-500">{l}</p>
             <p className="mt-0.5 font-display text-[18px] font-bold text-[#2B211A]">
               {v}
@@ -153,7 +150,7 @@ export default function TenantsPage() {
       </div>
 
       <section className="overflow-hidden rounded-xl border border-[#E6E2D8] bg-white">
-        <div className="flex items-center justify-between border-b border-[#E6E2D8] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E6E2D8] px-4 py-3">
           <Tabs
             value={tab}
             onChange={setTab}
@@ -174,7 +171,8 @@ export default function TenantsPage() {
         </div>
 
         {tab === "past" ? (
-          <table className="w-full text-[12.5px]">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[540px] text-[12.5px]">
             <thead className="bg-[#F3EFE8] border-b border-[#E6E2D8] text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-stone-600">
               <tr>
                 <th className="px-4 py-2.5">Nama</th>
@@ -225,9 +223,10 @@ export default function TenantsPage() {
                 })}
             </tbody>
           </table>
+          </div>
         ) : (
-          <div className="max-h-[calc(100vh-360px)] min-h-[360px] overflow-y-auto">
-            <table className="w-full text-[12.5px]">
+          <div className="max-h-[calc(100vh-360px)] min-h-[360px] overflow-auto">
+            <table className="w-full min-w-[780px] text-[12.5px]">
               <thead className="sticky top-0 z-10 bg-[#F3EFE8] border-b border-[#E6E2D8] text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-stone-600">
                 <tr>
                   <th className="px-4 py-2.5">Kamar</th>

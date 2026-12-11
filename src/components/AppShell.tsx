@@ -2,7 +2,7 @@
 
 import { useCallback, useState } from "react"
 import Link from "next/link"
-import { BookOpen, Database, X } from "lucide-react"
+import { AlertTriangle, BookOpen, Database, RefreshCw, X } from "lucide-react"
 import { StoreProvider, useStore } from "@/store/store";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
@@ -87,21 +87,46 @@ function Shell() {
 
       {/* Main container with responsive padding & smooth full-screen toggle */}
       <div
-        className={`flex flex-col min-h-screen pb-24 lg:pb-0 transition-[padding] duration-300 ease-in-out ${
+        className={`flex flex-col min-h-screen pb-28 lg:pb-0 transition-[padding] duration-300 ease-in-out ${
           s.sidebarOpen ? "lg:pl-[212px]" : "lg:pl-0"
         }`}
       >
         <Topbar />
+        {s.dbError && (
+          <div className="border-b border-rose-200 bg-rose-50 px-3 sm:px-6 py-2.5 text-[11.5px] text-rose-900">
+            <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 font-bold text-rose-700">
+                <AlertTriangle className="size-3.5 shrink-0" /> Diagnostik Koneksi Supabase:
+              </span>
+              <span className="font-mono text-[11px]">{s.dbError}</span>
+              <div className="ml-auto flex items-center gap-2">
+                <Link
+                  href="/connection-check"
+                  className="inline-flex items-center rounded-md border border-rose-300 bg-white px-2.5 py-0.5 text-[11px] font-semibold text-rose-700 hover:bg-rose-100"
+                >
+                  Cek Status RLS &amp; DB
+                </Link>
+                <button
+                  type="button"
+                  onClick={s.triggerRefresh}
+                  className="inline-flex items-center gap-1 rounded-md bg-rose-600 px-2.5 py-0.5 text-[11px] font-semibold text-white hover:bg-rose-700"
+                >
+                  <RefreshCw className="size-3" /> Coba Lagi
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         {!s.isLiveDb && !bannerDismissed && (
           <div className="border-b border-amber-200/80 bg-amber-50/90 px-3 sm:px-6 py-2 text-[11.5px] text-amber-950">
             <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 font-semibold text-amber-800">
-                <Database className="size-3.5 shrink-0" /> Mode Demo Interaktif:
+                <Database className="size-3.5 shrink-0" /> Mode Sandbox Lokal (Tanpa Login):
               </span>
               <span className="text-amber-900/90">
-                Data contoh lokal (reset otomatis saat reload). Untuk penyimpanan permanen ke <b>Supabase</b>, masuk lewat{" "}
+                Data contoh di browser (aman, tidak mengubah database cloud). Untuk simpan permanen ke <b>PostgreSQL Supabase</b>, masuk lewat{" "}
                 <Link href="/login" className="font-bold underline hover:text-[#5C432C]">
-                  Login Akun Demo
+                  Login Akun Live Cloud
                 </Link>
                 .
               </span>
@@ -111,7 +136,7 @@ function Shell() {
                   onClick={() => s.openModal({ type: "guide" })}
                   className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#5C432C] hover:bg-amber-100/60"
                 >
-                  <BookOpen className="size-3" /> Panduan Evaluasi
+                  <BookOpen className="size-3" /> Panduan &amp; Akun Demo
                 </button>
                 <button
                   type="button"
@@ -129,7 +154,19 @@ function Shell() {
           key={`${s.page}-${s.propId}`}
           className="p-3 sm:p-6 flex-1 max-w-[1600px] w-full mx-auto animate-fade-in"
         >
-          {page}
+          {s.isAuthLoading || (s.isLiveDb && s.isDataLoading && s.rooms.length === 0) ? (
+            <div className="space-y-4 animate-pulse">
+              <div className="h-8 w-64 rounded-lg bg-stone-200/80" />
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                {[0, 1, 2, 3].map((k) => (
+                  <div key={k} className="h-28 rounded-xl border border-[#E6E2D8] bg-white p-4" />
+                ))}
+              </div>
+              <div className="h-96 rounded-xl border border-[#E6E2D8] bg-white p-4" />
+            </div>
+          ) : (
+            page
+          )}
         </main>
       </div>
 

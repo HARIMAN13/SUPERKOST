@@ -157,7 +157,7 @@ export default function FinancePage() {
         }
       />
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <div className="rounded-xl border border-[#E6E2D8] bg-white p-4">
           <div className="flex items-center gap-2">
             <span className="flex size-6 items-center justify-center rounded-md bg-[#10B981]/10 text-[#10B981]">
@@ -232,7 +232,7 @@ export default function FinancePage() {
 
       {tab === "kas" ? (
         <section className="overflow-hidden rounded-xl border border-[#E6E2D8] bg-white">
-          <div className="flex items-center justify-between gap-3 border-b border-[#E6E2D8] px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E2D8] px-4 py-3">
             <div className="flex flex-wrap gap-1.5">
               {(["all", ...EXPENSE_CATEGORIES] as const).map((c) => {
                 const n =
@@ -260,7 +260,8 @@ export default function FinancePage() {
               <Plus className="size-4" strokeWidth={2.4} /> Catat Biaya Baru
             </Btn>
           </div>
-          <table className="w-full text-[12.5px]">
+          <div className="overflow-x-auto">
+            <table className="w-full min-w-[560px] text-[12.5px]">
             <thead className="bg-[#F3EFE8] border-b border-[#E6E2D8] text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-stone-600">
               <tr>
                 <th className="px-4 py-2.5">Tanggal</th>
@@ -336,14 +337,20 @@ export default function FinancePage() {
               </tr>
             </tfoot>
           </table>
+          </div>
         </section>
       ) : (
-        <div className="grid grid-cols-[1.2fr_1fr] gap-4">
+        <div className="grid grid-cols-1 lg:grid-cols-[1.2fr_1fr] gap-4">
           <section className="rounded-xl border border-[#E6E2D8] bg-white p-4">
-            <div className="flex items-center justify-between">
-              <h3 className="font-display text-[14px] font-bold text-[#2B211A]">
-                Cash Flow Masuk vs Keluar (6 Bulan)
-              </h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 className="font-display text-[14px] font-bold text-[#2B211A]">
+                  Cash Flow Masuk vs Keluar (6 Bulan)
+                </h3>
+                <p className="text-[10.5px] text-slate-400">
+                  Jul–Nov merupakan proyeksi historis; Des adalah data live berjalan
+                </p>
+              </div>
               <div className="flex gap-3 text-[11px] text-slate-500">
                 <span className="flex items-center gap-1">
                   <span className="size-2 rounded-sm bg-[#5C432C]" /> Masuk
@@ -353,7 +360,7 @@ export default function FinancePage() {
                 </span>
               </div>
             </div>
-            <div className="mt-4 flex h-[220px] items-end gap-5 border-b border-[#E6E2D8] px-2">
+            <div className="mt-4 flex h-[220px] items-end gap-3 sm:gap-5 border-b border-[#E6E2D8] px-2">
               {[
                 ...HISTORY.map(
                   ([m, i, o]) =>
@@ -364,10 +371,10 @@ export default function FinancePage() {
                       false,
                     ] as const,
                 ),
-                ["Nov", stats.income, stats.expenseTotal, true] as const,
+                ["Des", stats.income, stats.expenseTotal, true] as const,
               ].map(([m, i, o, live]) => (
                 <div
-                  key={m}
+                  key={`${m}-${live ? "live" : "hist"}`}
                   className="flex flex-1 flex-col items-center gap-1"
                 >
                   <div className="flex h-[200px] w-full items-end justify-center gap-1">
@@ -389,16 +396,16 @@ export default function FinancePage() {
                 </div>
               ))}
             </div>
-            <div className="flex gap-5 px-2 pt-1.5">
-              {[...HISTORY.map(([m]) => m), "Nov"].map((m) => (
+            <div className="flex gap-3 sm:gap-5 px-2 pt-1.5">
+              {[...HISTORY.map(([m]) => m), "Des"].map((m) => (
                 <p
                   key={m}
                   className={`flex-1 text-center text-[11px] ${
-                    m === "Nov" ? "font-bold text-[#2B211A]" : "text-slate-500"
+                    m === "Des" ? "font-bold text-[#2B211A]" : "text-slate-500"
                   }`}
                 >
                   {m}
-                  {m === "Nov" && " (live)"}
+                  {m === "Des" && " (live)"}
                 </p>
               ))}
             </div>

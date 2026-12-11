@@ -25,7 +25,13 @@ export default function LandingNavbar() {
             href="#fitur"
             className="rounded-full px-3 py-1.5 hover:bg-stone-100/90 hover:text-[#2B211A] transition-colors"
           >
-            Fitur Unggulan
+            Fitur
+          </a>
+          <a
+            href="#arsitektur"
+            className="rounded-full px-3 py-1.5 hover:bg-stone-100/90 hover:text-[#2B211A] transition-colors"
+          >
+            Arsitektur Cloud
           </a>
           <a
             href="#solusi"
@@ -37,13 +43,7 @@ export default function LandingNavbar() {
             href="#kalkulator"
             className="rounded-full px-3 py-1.5 hover:bg-stone-100/90 hover:text-[#2B211A] transition-colors"
           >
-            Kalkulator ROI
-          </a>
-          <a
-            href="#harga"
-            className="rounded-full px-3 py-1.5 hover:bg-stone-100/90 hover:text-[#2B211A] transition-colors"
-          >
-            Paket Harga
+            ROI &amp; Harga
           </a>
           <a
             href="#faq"
@@ -57,15 +57,15 @@ export default function LandingNavbar() {
         <div className="hidden md:flex items-center gap-2 shrink-0">
           <Link
             href="/login"
-            className="rounded-full px-3 py-1.5 text-[12.5px] font-medium text-stone-600 hover:text-[#2B211A] transition-colors"
+            className="rounded-full px-3 py-1.5 text-[12.5px] font-semibold text-[#5C432C] hover:text-[#2B211A] transition-colors"
           >
-            Masuk
+            Masuk Cloud
           </Link>
           <Link
             href="/app"
             className="inline-flex items-center gap-1 rounded-full border border-stone-300/90 bg-[#FAF8F5] px-3.5 py-1.5 text-[12.5px] font-semibold text-[#2B211A] hover:border-stone-400 hover:bg-stone-100 transition-all"
           >
-            Live Demo
+            Sandbox Demo
             <ArrowUpRight className="size-3.5 text-stone-500" />
           </Link>
           <Link
@@ -105,6 +105,13 @@ export default function LandingNavbar() {
               className="px-3 py-2 rounded-xl hover:bg-stone-100"
             >
               Fitur Unggulan
+            </a>
+            <a
+              href="#arsitektur"
+              onClick={() => setMobileMenuOpen(false)}
+              className="px-3 py-2 rounded-xl hover:bg-stone-100"
+            >
+              Arsitektur Cloud &amp; BaaS
             </a>
             <a
               href="#solusi"

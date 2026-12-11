@@ -32,6 +32,7 @@ export default function CheckInModal({
   const [method, setMethod] = useState("Tunai")
   const [ktp, setKtp] = useState<string | undefined>(editing?.ktp)
   const [ktpName, setKtpName] = useState("")
+  const [uploadingKtp, setUploadingKtp] = useState(false)
   const [touched, setTouched] = useState(false)
 
   const selected = s.rooms.find((r) => r.no === room)
@@ -46,12 +47,13 @@ export default function CheckInModal({
   const valid = !Object.values(errors).some(Boolean)
   const err = (k: keyof typeof errors) => (touched ? errors[k] : "")
 
-  const onFile = (f?: File) => {
+  const onFile = async (f?: File) => {
     if (!f) return
     setKtpName(f.name)
-    const reader = new FileReader()
-    reader.onload = () => setKtp(String(reader.result))
-    reader.readAsDataURL(f)
+    setUploadingKtp(true)
+    const uploaded = await s.uploadEvidence("tenant-documents", f)
+    if (uploaded) setKtp(uploaded)
+    setUploadingKtp(false)
   }
 
   const save = () => {
@@ -124,7 +126,7 @@ export default function CheckInModal({
           Semua kamar sudah terisi. Tidak ada kamar kosong untuk check-in.
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-x-3 gap-y-3 px-5 py-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 gap-y-3 px-5 py-4">
           <Field label="Pilih Kamar Kosong" error={err("room")}>
             <SelectBox
               value={room}
@@ -178,11 +180,11 @@ export default function CheckInModal({
             />
           </Field>
 
-          <div className="col-span-2 mt-1 rounded-xl border border-[#E6E2D8] p-3">
+          <div className="sm:col-span-2 mt-1 rounded-xl border border-[#E6E2D8] p-3">
             <p className="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
               Kontak Darurat
             </p>
-            <div className="grid grid-cols-[1.2fr_0.9fr_1.1fr] gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-[1.2fr_0.9fr_1.1fr] gap-2">
               <Field label="Nama" error={err("ecName")}>
                 <input
                   value={ecName}
@@ -233,9 +235,9 @@ export default function CheckInModal({
             </>
           )}
 
-          <div className="col-span-2">
+          <div className="sm:col-span-2">
             <span className="mb-1 block text-[11.5px] font-medium text-slate-600">
-              Upload Foto KTP
+              Upload Foto KTP {s.isLiveDb ? "(Tersimpan Aman di Supabase Private Storage)" : ""}
             </span>
             {ktp ? (
               <div className="flex items-center gap-3 rounded-xl border border-[#E2D3C1] bg-[#F6EFE6] p-2.5">
@@ -253,6 +255,7 @@ export default function CheckInModal({
                   </p>
                 </div>
                 <button
+                  type="button"
                   onClick={() => setKtp(undefined)}
                   className="flex size-8 items-center justify-center rounded-md text-slate-500 hover:bg-white"
                   aria-label="Hapus foto KTP"
@@ -262,13 +265,16 @@ export default function CheckInModal({
               </div>
             ) : (
               <label className="flex cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-300 bg-[#FAF8F5] py-5 text-[12.5px] font-medium text-slate-500 hover:border-[#5C432C] hover:text-[#5C432C]">
-                <Upload className="size-4" /> Klik untuk pilih foto KTP
-                (JPG/PNG)
+                <Upload className="size-4" />{" "}
+                {uploadingKtp
+                  ? "Mengunggah ke Supabase Storage..."
+                  : "Klik untuk pilih foto KTP (JPG/PNG)"}
                 <input
                   type="file"
                   accept="image/*"
+                  disabled={uploadingKtp}
                   className="hidden"
-                  onChange={(e) => onFile(e.target.files?.[0])}
+                  onChange={(e) => void onFile(e.target.files?.[0])}
                 />
               </label>
             )}

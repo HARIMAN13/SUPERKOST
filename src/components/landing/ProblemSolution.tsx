@@ -32,7 +32,7 @@ export default function ProblemSolution() {
   ];
 
   return (
-    <section id="solusi" className="py-24 bg-[#F3F0EA] border-b border-stone-200/80">
+    <section id="solusi" className="scroll-mt-24 py-24 bg-[#F3F0EA] border-b border-stone-200/80">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto space-y-3">
           <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#5C432C]">

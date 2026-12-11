@@ -8,10 +8,10 @@ export default function TestimonialsFaq() {
 
   const testimonials = [
     {
-      name: "H. Hendra Wijaya",
-      role: "Pemilik Kost Mulyorejo Asri · 30 Kamar",
-      location: "Surabaya",
-      text: "Dulu setiap tanggal 1 sampai 10 selalu menyita waktu untuk mencocokkan mutasi rekening dan bukti transfer dari 30 penghuni. Sejak beralih ke Superkost, verifikasi mutasi cukup satu klik dan kuitansi resmi langsung terkirim ke WhatsApp.",
+      name: "Ibu Ratna Hendra",
+      role: "Pemilik Kost Semolowaru · 35 Kamar",
+      location: "Surabaya Timur",
+      text: "Dulu setiap tanggal 1 sampai 10 selalu menyita waktu untuk mencocokkan mutasi rekening dan bukti transfer dari puluhan penghuni. Sejak beralih ke Superkost, verifikasi mutasi cukup satu klik dan kuitansi resmi langsung terbit.",
     },
     {
       name: "Ibu Ratna Susanti",
@@ -46,12 +46,20 @@ export default function TestimonialsFaq() {
     },
     {
       q: "Bagaimana mekanisme pengiriman pengingat WhatsApp otomatis bekerja?",
-      a: "Sistem menjalankan pemindaian terjadwal setiap pukul 08:00 WIB untuk mendeteksi tagihan yang mendekati jatuh tempo (H-3 dan Hari-H), lalu mengirimkan pesan penagihan terpersonalisasi secara otomatis.",
+      a: "Sistem menjalankan pemindaian terjadwal setiap pukul 08:00 WIB untuk mendeteksi tagihan yang mendekati jatuh tempo (H-3 dan Hari-H). Pada versi demo evaluasi, antrean log WA berjalan aman dalam Mode Simulasi / Sandbox sebelum ditautkan ke token Fonnte API produksi.",
+    },
+    {
+      q: "Bagaimana keamanan data kos & pemisahan akses antara Owner dan Staf Penjaga?",
+      a: "Seluruh data disimpan di database cloud PostgreSQL Supabase yang dilindungi autentikasi terenkripsi serta Row-Level Security (RLS) pada 18 tabel. Pengunjung tanpa login hanya mengakses Mode Sandbox lokal, sedangkan akun Staf hanya dapat mengakses operasional lapangan tanpa bisa mengubah pembukuan laba rugi maupun escrow deposit Owner.",
+    },
+    {
+      q: "Apakah data tetap aman jika komputer atau HP rusak/hilang?",
+      a: "Ya. Data properti, transaksi, hingga dokumen KTP dan bukti kerusakan kamar disimpan tersentralisasi di cloud database & private storage Supabase, bukan tersimpan lokal di satu perangkat.",
     },
   ];
 
   return (
-    <section id="faq" className="py-24 bg-[#FAF8F5]">
+    <section id="faq" className="scroll-mt-24 py-24 bg-[#FAF8F5]">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         {/* Testimonials */}
         <div className="text-center max-w-3xl mx-auto space-y-3">

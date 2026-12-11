@@ -12,6 +12,7 @@ import {
   AirVent,
   Wrench,
   Wifi,
+  Activity,
 } from "lucide-react"
 import type { ReactNode } from "react"
 import { rupiah, fmtShort, TODAY, type Room } from "@/lib/data"
@@ -83,27 +84,36 @@ export default function RightFeeds({
   onApprove: (no: number) => void
   onReject: (no: number) => void
 }) {
-  const { tenants, expenses, invoices, navigate } = useStore()
+  const { tenants, expenses, invoices, activities, isLiveDb, navigate } = useStore()
   const queue = rooms.filter((r) => r.status === "verify")
   const today = Number(TODAY.slice(8, 10))
   const radar = rooms
-    .filter((r) => r.status === "paid" && r.tenantId)
+    .filter((r) => r.status !== "vacant" && r.tenantId)
     .map((r) => ({ r, t: tenants.find((t) => t.id === r.tenantId)! }))
-    .filter(({ t }) => t && (t.dueDay === today + 1 || t.dueDay === today + 3))
+    .filter(
+      ({ r, t }) =>
+        t &&
+        (r.status === "overdue" ||
+          (t.dueDay >= today + 1 && t.dueDay <= today + 3)),
+    )
     .slice(0, 3)
     .map(({ r, t }) => {
-      const h = t.dueDay === today + 1 ? "H-1" : "H-3"
+      const isOverdue = r.status === "overdue"
+      const diff = t.dueDay - today
+      const h = isOverdue ? `H+${r.overdueDays || 1}` : diff <= 1 ? "H-1" : `H-${diff}`
       const first = t.name.replace("Muhammad ", "").split(" ")[0]
-      const due = `${String(t.dueDay).padStart(2, "0")} Des`
+      const due = isOverdue
+        ? `${String(t.dueDay).padStart(2, "0")} Des`
+        : `${String(t.dueDay).padStart(2, "0")} Jan`
       return {
         room: r.no,
         name: t.name,
         h,
         due,
-        msg:
-          h === "H-1"
-            ? `Halo Kak ${first}, sewa Kmr ${r.no} jatuh tempo besok (${due})...`
-            : `Halo Kak ${first}, pengingat sewa Kmr ${r.no} jatuh tempo ${due}...`,
+        isOverdue,
+        msg: isOverdue
+          ? `Halo Kak ${first}, sewa Kmr ${r.no} jatuh tempo ${due} telah lewat. Mohon segera konfirmasi pembayaran.`
+          : `Halo Kak ${first}, pengingat siklus berikutnya Kmr ${r.no} jatuh tempo ${due} 2027...`,
       }
     })
   const inToday = invoices
@@ -188,14 +198,14 @@ export default function RightFeeds({
         title="Radar Jatuh Tempo WhatsApp"
         count={
           <span className="rounded-full bg-[#F6EFE6] px-1.5 py-0.5 text-[10px] font-semibold text-[#5C432C]">
-            48 Jam
+            H-3 s.d. H+
           </span>
         }
       >
         <ul className="divide-y divide-[#E6E2D8]">
           {radar.length === 0 && (
             <li className="px-4 py-5 text-center text-[12px] text-stone-500">
-              Tidak ada jatuh tempo dalam 48 jam ke depan.
+              Tidak ada jatuh tempo atau tunggakan terdekat.
             </li>
           )}
           {radar.map((t) => (
@@ -203,7 +213,7 @@ export default function RightFeeds({
               <div className="flex items-center gap-2">
                 <span
                   className={`rounded px-1.5 py-0.5 text-[10px] font-bold tabular-nums ${
-                    t.h === "H-1"
+                    t.isOverdue || t.h === "H-1"
                       ? "bg-[#F43F5E]/10 text-rose-600"
                       : "bg-[#F59E0B]/12 text-amber-700"
                   }`}
@@ -220,8 +230,7 @@ export default function RightFeeds({
                 {t.msg}
               </div>
               <p className="mt-1 flex items-center gap-1 text-[10.5px] font-medium text-emerald-700">
-                <Clock className="size-3" /> Siap Dikirim via Cron Job · 08:00
-                WIB
+                <Clock className="size-3" /> Terjadwal via Cron Job · 08:00 WIB
               </p>
             </li>
           ))}
@@ -279,6 +288,55 @@ export default function RightFeeds({
                 </li>
               )
             })}
+        </ul>
+      </Widget>
+
+      <Widget
+        icon={<Activity className="size-4" strokeWidth={2} />}
+        title="Aktivitas Cloud Terbaru"
+        count={
+          <span
+            className={`rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${
+              isLiveDb
+                ? "bg-[#10B981]/10 text-emerald-700"
+                : "bg-amber-50 text-amber-800"
+            }`}
+          >
+            {isLiveDb ? "Live DB" : "Sandbox"}
+          </span>
+        }
+      >
+        <ul className="divide-y divide-[#E6E2D8] px-4">
+          {activities.length === 0 ? (
+            <li className="py-5 text-center text-[12px] text-stone-500">
+              Belum ada aktivitas tercatat pada properti ini.
+            </li>
+          ) : (
+            activities.map((a) => (
+              <li key={a.id} className="flex items-start gap-2.5 py-2.5">
+                <span
+                  className={`mt-1.5 size-2 shrink-0 rounded-full ${
+                    a.tone === "emerald"
+                      ? "bg-[#10B981]"
+                      : a.tone === "amber"
+                        ? "bg-[#F59E0B]"
+                        : a.tone === "rose"
+                          ? "bg-[#F43F5E]"
+                          : "bg-[#5C432C]"
+                  }`}
+                />
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-[12px] font-semibold text-[#2B211A]">
+                    {a.title}
+                  </p>
+                  <p className="truncate text-[10.5px] text-stone-500">{a.sub}</p>
+                </div>
+                <span className="shrink-0 text-[10.5px] text-stone-400">
+                  {a.time}
+                </span>
+              </li>
+            ))
+          )}
         </ul>
       </Widget>
     </div>

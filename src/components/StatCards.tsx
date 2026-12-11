@@ -14,14 +14,26 @@ import { useStore } from "@/store/store"
 function Card({
   icon,
   label,
+  onClick,
   children,
 }: {
   icon: ReactNode
   label: string
+  onClick?: () => void
   children: ReactNode
 }) {
   return (
-    <div className="flex flex-col rounded-xl border border-[#E6E2D8] bg-white p-4">
+    <div
+      onClick={onClick}
+      role={onClick ? "button" : undefined}
+      tabIndex={onClick ? 0 : undefined}
+      onKeyDown={onClick ? (e) => e.key === "Enter" && onClick() : undefined}
+      className={`flex flex-col rounded-xl border border-[#E6E2D8] bg-white p-4 ${
+        onClick
+          ? "cursor-pointer transition-colors hover:border-[#C5A572]"
+          : ""
+      }`}
+    >
       <div className="mb-3 flex items-center gap-2">
         <span className="flex size-6 items-center justify-center rounded-md bg-[#F6EFE6] text-[#5C432C]">
           {icon}
@@ -57,6 +69,7 @@ export default function StatCards() {
       <Card
         icon={<BedDouble className="size-3.5" strokeWidth={2} />}
         label="Tingkat Okupansi Real-time"
+        onClick={() => navigate("rooms")}
       >
         <div className="flex items-center justify-between">
           <p className="font-display text-[26px] font-bold leading-none tracking-tight text-[#2B211A] tabular-nums">
@@ -96,6 +109,7 @@ export default function StatCards() {
       <Card
         icon={<Banknote className="size-3.5" strokeWidth={2} />}
         label="Arus Kas Masuk Bulan Ini"
+        onClick={() => navigate("finance", "laba")}
       >
         <p className="font-display text-[26px] font-bold leading-none tracking-tight text-[#2B211A] tabular-nums">
           {rupiah(stats.income)}

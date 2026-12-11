@@ -20,8 +20,8 @@ export default function LandingFooter() {
               pemantauan denah kamar real-time, rekonsiliasi deposit, dan laporan
               arus kas.
             </p>
-            <div className="pt-2 flex items-center gap-3 text-xs text-stone-500">
-              <span className="text-[#C5A572] font-medium">WhatsApp Gateway Resmi</span>
+            <div className="pt-2 flex flex-wrap items-center gap-3 text-xs text-stone-500">
+              <span className="text-[#C5A572] font-medium">Supabase BaaS · PropTech SaaS</span>
               <span>·</span>
               <span>Surabaya, Indonesia</span>
             </div>
@@ -35,6 +35,11 @@ export default function LandingFooter() {
               <li>
                 <a href="#fitur" className="hover:text-[#FAF8F5] transition-colors">
                   Fitur Unggulan
+                </a>
+              </li>
+              <li>
+                <a href="#arsitektur" className="hover:text-[#FAF8F5] transition-colors">
+                  Arsitektur Cloud &amp; BaaS
                 </a>
               </li>
               <li>
@@ -76,11 +81,16 @@ export default function LandingFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/connection-check" className="hover:text-[#FAF8F5] transition-colors">
+                  Status Koneksi &amp; RLS (/connection-check)
+                </Link>
+              </li>
+              <li>
                 <Link
                   href="/app"
                   className="text-[#C5A572] font-semibold hover:text-[#D8B884] transition-colors"
                 >
-                  Buka Live Demo Cockpit →
+                  Buka Sandbox Demo →
                 </Link>
               </li>
             </ul>
