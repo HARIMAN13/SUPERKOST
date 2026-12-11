@@ -19,6 +19,7 @@ import TenantsPage from "./pages/TenantsPage";
 import DepositsPage from "./pages/DepositsPage";
 import FinancePage from "./pages/FinancePage";
 import StaffPage from "./pages/StaffPage";
+import SettingsPage from "./pages/SettingsPage";
 import CheckInModal from "./modals/CheckInModal";
 import PaymentModal from "./modals/PaymentModal";
 import TicketModal from "./modals/TicketModal";
@@ -60,6 +61,7 @@ function Shell() {
     finance: <FinancePage />,
     maintenance: <MaintenancePage />,
     staff: <StaffPage />,
+    settings: <SettingsPage />,
     whatsapp: (
       <WhatsAppPage
         wa={s.wa}

@@ -19,6 +19,7 @@ import {
   nowTime,
   acHealth,
   fmtShort,
+  addDays,
   rupiah,
   type DB,
   type PropId,
@@ -61,12 +62,49 @@ export interface ActivityItem {
   tone: "emerald" | "amber" | "brown" | "rose"
 }
 
-export type Page = "dashboard" | "rooms" | "tenants" | "billing" | "deposits" | "finance" | "maintenance" | "staff" | "whatsapp"
+export interface Subscription {
+  planCode: "trial" | "monthly" | "yearly"
+  status: "trialing" | "active" | "paused" | "past_due"
+  priceAmount: number
+  trialEndsAt: string
+  currentPeriodEnd: string
+  paymentMethod?: string
+}
+
+export interface SaasInvoice {
+  id: string
+  propId: PropId
+  planCode: "monthly" | "yearly"
+  amount: number
+  paymentMethod: string
+  gatewayRef: string
+  status: "paid" | "pending"
+  paidAt: string
+}
+
+export interface PropertyMemberItem {
+  id: string
+  name: string
+  role: "owner" | "staff" | "manager"
+}
+
+export type Page =
+  | "dashboard"
+  | "rooms"
+  | "tenants"
+  | "billing"
+  | "deposits"
+  | "finance"
+  | "maintenance"
+  | "staff"
+  | "whatsapp"
+  | "settings"
 export type FinanceTab = "kas" | "laba"
-export type Doc = { kind: "receipt"; invoiceId: string } | {
-  kind: "clearance"
-  depositId: string
-} | { kind: "report" }
+export type Doc =
+  | { kind: "receipt"; invoiceId: string }
+  | { kind: "clearance"; depositId: string }
+  | { kind: "report" }
+  | { kind: "saasInvoice"; saasInvoiceId: string }
 export type Modal = { type: "checkIn"; roomNo?: number; tenantId?: string } | {
   type: "payment"
   roomNo?: number
@@ -97,8 +135,9 @@ const VALID_PAGES: Page[] = [
   "maintenance",
   "staff",
   "whatsapp",
+  "settings",
 ]
-const OWNER_ONLY_PAGES: Page[] = ["deposits", "finance", "whatsapp"]
+const OWNER_ONLY_PAGES: Page[] = ["deposits", "finance", "whatsapp", "settings"]
 
 const TASKS = [
   {
@@ -272,6 +311,20 @@ function useStoreValue() {
     Record<string, { rooms: number; overdue: number }>
   >({})
   const [vendorsList, setVendorsList] = useState<VendorItem[]>(VENDORS as VendorItem[])
+  const [demoProperties, setDemoProperties] = useState<
+    { id: PropId; name: string; area: string; bankInfo: string }[]
+  >(() =>
+    PROPERTIES.map((p) => ({
+      ...p,
+      bankInfo: "BCA 1234567890 a/n Muhamad Maulana · Mandiri 1420012345678",
+    })),
+  )
+  const [subscriptionsByProp, setSubscriptionsByProp] = useState<Record<string, Subscription>>({})
+  const [saasInvoices, setSaasInvoices] = useState<SaasInvoice[]>([])
+  const [propertyMembers, setPropertyMembers] = useState<PropertyMemberItem[]>([
+    { id: "owner-1", name: "Muhamad Maulana Rizki", role: "owner" },
+    { id: "staff-1", name: "Pak Darto (Penjaga Kost)", role: "staff" },
+  ])
   const [isAuthLoading, setIsAuthLoading] = useState(true)
   const [isDataLoading, setIsDataLoading] = useState(false)
   const [dbError, setDbError] = useState<string | null>(null)
@@ -605,6 +658,9 @@ function useStoreValue() {
           waRulesRes,
           waOutboxRes,
           vendorsRes,
+          subRes,
+          saasInvRes,
+          membersRes,
         ] = await Promise.all([
           client
             .from("rooms")
@@ -668,6 +724,20 @@ function useStoreValue() {
           client
             .from("vendors")
             .select("name, specialty, phone, contact_person, rating, total_jobs, tags, categories")
+            .eq("property_id", propUuid),
+          client
+            .from("subscriptions")
+            .select("plan_code, status, price_amount, trial_ends_at, current_period_end, payment_method")
+            .eq("property_id", propUuid)
+            .maybeSingle(),
+          client
+            .from("saas_invoices")
+            .select("id, plan_code, amount, payment_method, gateway_ref, status, paid_at")
+            .eq("property_id", propUuid)
+            .order("paid_at", { ascending: false }),
+          client
+            .from("property_members")
+            .select("user_id, role, profiles(full_name)")
             .eq("property_id", propUuid),
         ])
 
@@ -921,6 +991,52 @@ function useStoreValue() {
           setVendorsList(VENDORS as VendorItem[])
         }
 
+        // Hydrate subscriptions, SaaS invoices & property team (gracefully ignore if SQL patch not run yet)
+        if (!subRes.error && subRes.data) {
+          const subData = subRes.data
+          setSubscriptionsByProp((prev) => ({
+            ...prev,
+            [propId]: {
+              planCode: (subData.plan_code as Subscription["planCode"]) ?? "trial",
+              status: (subData.status as Subscription["status"]) ?? "trialing",
+              priceAmount: Number(subData.price_amount ?? 0),
+              trialEndsAt: subData.trial_ends_at || addDays(TODAY, 14),
+              currentPeriodEnd: subData.current_period_end || addDays(TODAY, 14),
+              paymentMethod: subData.payment_method || undefined,
+            },
+          }))
+        }
+
+        if (!saasInvRes.error && saasInvRes.data) {
+          setSaasInvoices(
+            saasInvRes.data.map((si) => ({
+              id: si.id,
+              propId,
+              planCode: si.plan_code === "yearly" ? "yearly" : "monthly",
+              amount: Number(si.amount),
+              paymentMethod: si.payment_method,
+              gatewayRef: si.gateway_ref,
+              status: si.status === "pending" ? "pending" : "paid",
+              paidAt: si.paid_at ? si.paid_at.slice(0, 10) : TODAY,
+            })),
+          )
+        }
+
+        if (!membersRes.error && membersRes.data && membersRes.data.length > 0) {
+          setPropertyMembers(
+            membersRes.data.map((m) => {
+              const prof = Array.isArray(m.profiles)
+                ? (m.profiles[0] as { full_name?: string } | undefined)
+                : (m.profiles as { full_name?: string } | null)
+              return {
+                id: m.user_id,
+                name: prof?.full_name || (m.role === "owner" ? "Owner Kos" : "Staf Operasional"),
+                role: m.role === "staff" ? "staff" : m.role === "manager" ? "manager" : "owner",
+              }
+            }),
+          )
+        }
+
         setLastSyncedAt(nowTime())
       } catch (err: unknown) {
         if (isMounted) {
@@ -973,12 +1089,26 @@ function useStoreValue() {
         bankInfo: fromList.bank_account_info || "BCA 1234567890 a/n Muhamad Maulana",
       }
     }
-    const base = PROPERTIES.find((p) => p.id === propId) || PROPERTIES[0]
-    return {
-      ...base,
-      bankInfo: "BCA 1234567890 a/n Muhamad Maulana",
-    }
-  }, [propertiesList, propId])
+    const base = demoProperties.find((p) => p.id === propId) || demoProperties[0]
+    return base
+  }, [propertiesList, demoProperties, propId])
+
+  const subscription: Subscription = useMemo(
+    () =>
+      subscriptionsByProp[propId] ?? {
+        planCode: "trial",
+        status: "trialing",
+        priceAmount: 0,
+        trialEndsAt: addDays(TODAY, 14),
+        currentPeriodEnd: addDays(TODAY, 14),
+      },
+    [subscriptionsByProp, propId],
+  )
+
+  const propSaasInvoices = useMemo(
+    () => saasInvoices.filter((si) => si.propId === propId),
+    [saasInvoices, propId],
+  )
 
   const rooms = useMemo(() => buildRooms(db, propId), [db, propId])
   const tenants = useMemo(
@@ -2095,7 +2225,7 @@ function useStoreValue() {
             name: p.name,
             area: p.area || "Surabaya",
           }))
-        : PROPERTIES
+        : demoProperties
 
     return list.map((p) => {
       const localRooms = (db.rooms[p.id] ?? []).length
@@ -2113,7 +2243,306 @@ function useStoreValue() {
             : localOverdue,
       }
     })
-  }, [db, propertiesList, remoteSummaries, isLiveDb, propId])
+  }, [db, propertiesList, demoProperties, remoteSummaries, isLiveDb, propId])
+
+  // ---------- SaaS Subscription & Property Settings Actions ----------
+  const upgradeSubscription = (
+    planCode: "monthly" | "yearly",
+    paymentMethod: string,
+  ): string => {
+    const amount = planCode === "yearly" ? 1_490_000 : 149_000
+    const nextEnd = addDays(TODAY, planCode === "yearly" ? 365 : 30)
+    const invId = `SK-SUB-${TODAY.replace(/-/g, "").slice(2, 6)}-${String(Date.now()).slice(-4)}`
+    const gatewayRef = `SBX-GW-${String(Date.now()).slice(-8)}`
+
+    const nextSub: Subscription = {
+      planCode,
+      status: "active",
+      priceAmount: amount,
+      trialEndsAt: subscription.trialEndsAt,
+      currentPeriodEnd: nextEnd,
+      paymentMethod,
+    }
+    const nextInv: SaasInvoice = {
+      id: invId,
+      propId,
+      planCode,
+      amount,
+      paymentMethod,
+      gatewayRef,
+      status: "paid",
+      paidAt: TODAY,
+    }
+
+    setSubscriptionsByProp((prev) => ({ ...prev, [propId]: nextSub }))
+    setSaasInvoices((prev) => [nextInv, ...prev])
+    notify(
+      `Paket ${planCode === "yearly" ? "Tahunan" : "Bulanan"} aktif hingga ${fmtShort(nextEnd)} · Invoice ${invId} terbit`,
+    )
+
+    if (supabase && activePropertyUuid) {
+      const propUuid = activePropertyUuid
+      void supabase
+        .from("subscriptions")
+        .upsert(
+          {
+            property_id: propUuid,
+            plan_code: planCode,
+            status: "active",
+            price_amount: amount,
+            trial_ends_at: subscription.trialEndsAt,
+            current_period_end: nextEnd,
+            payment_method: paymentMethod,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "property_id" },
+        )
+        .then(({ error }) => {
+          reportWriteErr("subscriptions", error)
+        })
+
+      void supabase
+        .from("saas_invoices")
+        .insert({
+          id: invId,
+          property_id: propUuid,
+          plan_code: planCode,
+          amount,
+          payment_method: paymentMethod,
+          gateway_ref: gatewayRef,
+          status: "paid",
+        })
+        .then(({ error }) => {
+          reportWriteErr("saas_invoices", error)
+        })
+    }
+
+    return invId
+  }
+
+  const togglePauseSubscription = () => {
+    const nextStatus = subscription.status === "paused" ? "active" : "paused"
+    const nextSub: Subscription = { ...subscription, status: nextStatus }
+    setSubscriptionsByProp((prev) => ({ ...prev, [propId]: nextSub }))
+    notify(
+      nextStatus === "paused"
+        ? "Langganan dijeda sementara (Pause Plan · cocok saat renovasi kos)"
+        : "Langganan diaktifkan kembali",
+    )
+    if (supabase && activePropertyUuid) {
+      void supabase
+        .from("subscriptions")
+        .upsert(
+          {
+            property_id: activePropertyUuid,
+            plan_code: nextSub.planCode,
+            status: nextStatus,
+            price_amount: nextSub.priceAmount,
+            trial_ends_at: nextSub.trialEndsAt,
+            current_period_end: nextSub.currentPeriodEnd,
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: "property_id" },
+        )
+        .then(({ error }) => {
+          reportWriteErr("subscriptions.pause", error)
+        })
+    }
+  }
+
+  const updatePropertySettings = (patch: {
+    name: string
+    area: string
+    bankInfo: string
+  }) => {
+    if (propertiesList.length > 0) {
+      setPropertiesList((prev) =>
+        prev.map((p) =>
+          p.slug === propId
+            ? {
+                ...p,
+                name: patch.name,
+                area: patch.area,
+                bank_account_info: patch.bankInfo,
+              }
+            : p,
+        ),
+      )
+    } else {
+      setDemoProperties((prev) =>
+        prev.map((p) =>
+          p.id === propId
+            ? { ...p, name: patch.name, area: patch.area, bankInfo: patch.bankInfo }
+            : p,
+        ),
+      )
+    }
+    notify(`Profil & rekening tujuan ${patch.name} disimpan`)
+
+    if (supabase && activePropertyUuid) {
+      void supabase
+        .from("properties")
+        .update({
+          name: patch.name,
+          area: patch.area,
+          bank_account_info: patch.bankInfo,
+        })
+        .eq("id", activePropertyUuid)
+        .then(({ error }) => {
+          reportWriteErr("updatePropertySettings", error)
+        })
+    }
+  }
+
+  const createPropertyBranch = async (input: {
+    name: string
+    area: string
+    totalRooms: number
+    defaultPrice: number
+    defaultDeposit: number
+    bankInfo: string
+  }): Promise<boolean> => {
+    const baseSlug =
+      input.name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/(^-|-$)/g, "") || `kost-${Date.now().toString(36)}`
+    const count = Math.min(200, Math.max(1, input.totalRooms || 10))
+    const newRooms = Array.from({ length: count }, (_, i) => {
+      const floor = Math.floor(i / 10) + 1
+      const no = floor * 100 + (i % 10) + 1
+      return {
+        no,
+        floor,
+        type: (floor === 1 ? "Deluxe" : "Standard") as "Deluxe" | "Standard",
+        price: input.defaultPrice || 1500000,
+        vip: i % 8 === 0,
+      }
+    })
+
+    if (supabase && currentUser) {
+      let createdProp: { id: string; slug: string } | null = null
+      let lastErr: string | null = null
+
+      for (const candidateSlug of [
+        baseSlug,
+        `${baseSlug}-${Date.now().toString(36).slice(-4)}`,
+      ]) {
+        const { data: propData, error: propError } = await supabase
+          .from("properties")
+          .insert({
+            slug: candidateSlug,
+            name: input.name.trim(),
+            area: input.area.trim(),
+            owner_id: currentUser.id,
+            default_deposit: input.defaultDeposit || 1000000,
+            bank_account_info: input.bankInfo.trim(),
+          })
+          .select("id, slug")
+          .single()
+
+        if (!propError && propData) {
+          createdProp = propData
+          lastErr = null
+          break
+        }
+        lastErr = propError?.message ?? "Gagal membuat cabang properti"
+        if (propError?.code !== "23505") break
+      }
+
+      if (lastErr || !createdProp) {
+        notify(`Gagal menambah cabang: ${lastErr}`)
+        return false
+      }
+
+      await supabase.from("property_members").insert({
+        property_id: createdProp.id,
+        user_id: currentUser.id,
+        role: "owner",
+      })
+
+      const { data: roomRows } = await supabase
+        .from("rooms")
+        .insert(
+          newRooms.map((r) => ({
+            property_id: createdProp!.id,
+            room_no: r.no,
+            floor: r.floor,
+            type: r.type,
+            price: r.price,
+            is_vip: r.vip,
+            current_status: "vacant",
+          })),
+        )
+        .select("id, room_no, floor")
+
+      if (roomRows && roomRows.length > 0) {
+        await supabase
+          .from("ac_units")
+          .insert(defaultAcUnitsPayload(createdProp.id, roomRows))
+      }
+      await supabase.from("wa_rules").insert(defaultWaRulesPayload(createdProp.id))
+      await supabase.from("vendors").insert(defaultVendorsPayload(createdProp.id))
+      await supabase.from("subscriptions").insert({
+        property_id: createdProp.id,
+        plan_code: "trial",
+        status: "trialing",
+        price_amount: 0,
+        trial_ends_at: addDays(TODAY, 14),
+        current_period_end: addDays(TODAY, 14),
+      })
+
+      const slugId = createdProp.slug as PropId
+      setPropertiesList((prev) => [
+        ...prev,
+        {
+          id: createdProp!.id,
+          slug: createdProp!.slug,
+          name: input.name.trim(),
+          area: input.area.trim(),
+          bank_account_info: input.bankInfo.trim(),
+        },
+      ])
+      setRemoteSummaries((prev) => ({
+        ...prev,
+        [createdProp!.slug]: { rooms: count, overdue: 0 },
+      }))
+      setActivePropertyUuid(createdProp.id)
+      setPropId(slugId)
+      setPage("dashboard")
+      notify(`Cabang baru ${input.name} (${count} kamar) siap dikelola!`)
+      return true
+    }
+
+    // Sandbox Demo mode branch creation
+    const demoSlug = `${baseSlug}-${Date.now().toString(36).slice(-3)}` as PropId
+    setDemoProperties((prev) => [
+      ...prev,
+      {
+        id: demoSlug,
+        name: input.name.trim(),
+        area: input.area.trim(),
+        bankInfo: input.bankInfo.trim(),
+      },
+    ])
+    setDb((d) => ({
+      ...d,
+      rooms: { ...d.rooms, [demoSlug]: newRooms },
+      units: {
+        ...d.units,
+        [demoSlug]: newRooms.map((r) => ({
+          room: r.no,
+          brand: "Daikin",
+          pk: "1/2 PK",
+          last: TODAY,
+        })),
+      },
+    }))
+    setPropId(demoSlug)
+    setPage("dashboard")
+    notify(`Cabang demo ${input.name} (${count} kamar) ditambahkan!`)
+    return true
+  }
 
   return {
     db,
@@ -2184,6 +2613,13 @@ function useStoreValue() {
     signOut,
     createTicket,
     completeTicket,
+    subscription,
+    saasInvoices: propSaasInvoices,
+    propertyMembers,
+    upgradeSubscription,
+    togglePauseSubscription,
+    updatePropertySettings,
+    createPropertyBranch,
   }
 }
 

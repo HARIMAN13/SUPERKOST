@@ -21,6 +21,8 @@ import {
   Loader2,
   ArrowUpDown,
   Download,
+  ExternalLink,
+  Copy,
 } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
 import { rupiah, fmtDate, PERIOD, NEXT_PERIOD, type Room } from "@/lib/data"
@@ -687,7 +689,7 @@ function Inspector({
             </div>
           )}
         </div>
-        <div className="border-t border-[#E6E2D8] bg-white p-3">
+        <div className="space-y-2 border-t border-[#E6E2D8] bg-white p-3">
           {paid ? (
             <button
               onClick={() =>
@@ -708,6 +710,33 @@ function Inspector({
               <Send className="size-4" /> Kirim Ulang Tagihan via WhatsApp
             </button>
           )}
+          {(() => {
+            const payPath = `/pay?inv=${encodeURIComponent(room.invoiceId || `INV/2612/${room.no}`)}&room=${encodeURIComponent(room.no)}&tenant=${encodeURIComponent(room.tenant || "Penghuni")}&amount=${room.price}&prop=${encodeURIComponent(store.property.name)}&area=${encodeURIComponent(store.property.area)}&bank=${encodeURIComponent(store.property.bankInfo)}&status=${room.status}`
+            return (
+              <div className="flex items-center gap-1.5">
+                <a
+                  href={payPath}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="flex h-9 flex-1 items-center justify-center gap-1.5 rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] text-[12px] font-semibold text-[#5C432C] hover:bg-[#F3EFE6]"
+                >
+                  <ExternalLink className="size-3.5" /> Link Bayar Penghuni (/pay)
+                </a>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const full = `${window.location.origin}${payPath}`
+                    void navigator.clipboard?.writeText(full)
+                    store.notify(`Link pembayaran kamar ${room.no} disalin`)
+                  }}
+                  title="Salin tautan pembayaran penghuni"
+                  className="flex h-9 items-center justify-center gap-1 rounded-lg border border-[#E6E2D8] bg-white px-2.5 text-[11.5px] font-semibold text-slate-700 hover:bg-slate-50"
+                >
+                  <Copy className="size-3.5" /> Salin
+                </button>
+              </div>
+            )
+          })()}
         </div>
       </aside>
     )

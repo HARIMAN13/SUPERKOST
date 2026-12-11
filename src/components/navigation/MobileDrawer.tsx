@@ -18,6 +18,7 @@ import {
   LogOut,
   Lock,
   HelpCircle,
+  Settings,
 } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -93,6 +94,12 @@ export default function MobileDrawer() {
       icon: MessageSquareText,
       label: "WhatsApp Gateway",
       page: "whatsapp",
+      ownerOnly: true,
+    },
+    {
+      icon: Settings,
+      label: "Pengaturan & Langganan",
+      page: "settings",
       ownerOnly: true,
     },
   ];
