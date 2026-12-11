@@ -428,6 +428,26 @@ CREATE POLICY room_assets_write ON public.room_assets FOR ALL TO authenticated
   WITH CHECK(EXISTS(SELECT 1 FROM public.rooms r WHERE r.id=room_id AND public.is_property_owner(r.property_id)));
 
 CREATE POLICY wa_outbox_select ON public.wa_outbox FOR SELECT TO authenticated USING(public.is_property_member(property_id));
+DROP POLICY IF EXISTS wa_outbox_insert ON public.wa_outbox;
+CREATE POLICY wa_outbox_insert ON public.wa_outbox FOR INSERT TO authenticated
+  WITH CHECK (public.is_property_member(property_id));
+
+-- Explicit PostgreSQL privileges: block anon completely from tables, grant CRUD to authenticated (filtered by RLS)
+GRANT USAGE ON SCHEMA public TO anon, authenticated;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
+GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO authenticated;
+
+-- Enable Supabase Realtime on core operational tables (idempotent & safe)
+DO $$ DECLARE tbl text; BEGIN
+  FOREACH tbl IN ARRAY ARRAY['rooms','invoices','service_tickets','staff_daily_tasks','expenses','wa_outbox'] LOOP
+    BEGIN
+      EXECUTE format('ALTER PUBLICATION supabase_realtime ADD TABLE public.%I', tbl);
+    EXCEPTION WHEN duplicate_object THEN NULL; WHEN undefined_object THEN NULL;
+    END;
+  END LOOP;
+END $$;
 
 -- 8. STORAGE BUCKETS (idempotent)
 INSERT INTO storage.buckets(id, name, public, file_size_limit, allowed_mime_types) VALUES

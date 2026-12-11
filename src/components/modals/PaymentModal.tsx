@@ -103,8 +103,8 @@ export default function PaymentModal({
           Semua tagihan periode ini sudah lunas.
         </p>
       ) : (
-        <div className="grid grid-cols-2 gap-3 px-5 py-4">
-          <Field label="Kamar / Penghuni" className="col-span-2">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 px-5 py-4">
+          <Field label="Kamar / Penghuni" className="sm:col-span-2">
             <SelectBox value={room} onChange={(v) => pick(Number(v))}>
               {unpaid.map((r) => (
                 <option key={r.no} value={r.no}>
@@ -126,6 +126,7 @@ export default function PaymentModal({
                 "Transfer BCA",
                 "Transfer Mandiri",
                 "Transfer BRI",
+                "Transfer BNI",
                 "QRIS",
               ].map((m) => (
                 <option key={m}>{m}</option>
@@ -153,7 +154,7 @@ export default function PaymentModal({
             </label>
           </div>
           {selected && amount !== selected.price && (
-            <p className="col-span-2 flex items-center gap-1.5 rounded-lg bg-[#FFFBEB] px-3 py-2 text-[11.5px] text-amber-800">
+            <p className="sm:col-span-2 flex items-center gap-1.5 rounded-lg bg-[#FFFBEB] px-3 py-2 text-[11.5px] text-amber-800">
               <AlertTriangle className="size-3.5" /> Nominal berbeda dari tarif
               sewa ({rupiah(selected.price)}). Pastikan sudah sesuai.
             </p>

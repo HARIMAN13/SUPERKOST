@@ -113,43 +113,151 @@ export default function RegisterForm() {
       // Jika session langsung ada (email confirm OFF) → buat property & redirect
       if (authData.session && authData.user) {
         const user = authData.user;
-        const { data: propData, error: propError } = await supabase
-          .from("properties")
-          .insert({
-            slug: pendingProperty.slug,
-            name: pendingProperty.name,
-            area: pendingProperty.city,
-            owner_id: user.id,
-            default_deposit: 1000000,
-          })
-          .select("id")
-          .single();
+        let createdProp: { id: string; slug: string } | null = null;
+        let lastPropError: string | null = null;
 
-        if (!propError && propData) {
-          await supabase.from("property_members").insert({
-            property_id: propData.id,
-            user_id: user.id,
-            role: "owner",
-          });
+        for (const candidateSlug of [
+          pendingProperty.slug,
+          `${pendingProperty.slug}-${Date.now().toString(36).slice(-4)}`,
+        ]) {
+          const { data: propData, error: propError } = await supabase
+            .from("properties")
+            .insert({
+              slug: candidateSlug,
+              name: pendingProperty.name,
+              area: pendingProperty.city,
+              owner_id: user.id,
+              default_deposit: 1000000,
+            })
+            .select("id, slug")
+            .single();
 
-          const count = pendingProperty.totalRooms;
-          const roomsToInsert = Array.from({ length: count }, (_, i) => {
-            const floor = Math.floor(i / 10) + 1;
-            const roomNo = floor * 100 + (i % 10) + 1;
-            return {
-              property_id: propData.id,
-              room_no: roomNo,
-              floor,
-              type: i % 7 === 0 ? "Deluxe" : "Standard",
-              price: i % 7 === 0 ? 1800000 : 1200000,
-              is_vip: i % 7 === 0,
-              current_status: "vacant",
-            };
-          });
-          await supabase.from("rooms").insert(roomsToInsert);
-          localStorage.removeItem("sk_pending_property");
+          if (!propError && propData) {
+            createdProp = propData;
+            lastPropError = null;
+            break;
+          }
+          lastPropError = propError?.message ?? "Gagal menyimpan properti kos.";
+          if (propError?.code !== "23505") break;
         }
 
+        if (lastPropError || !createdProp) {
+          setErrorMessage(
+            lastPropError || "Properti baru gagal dibuat di database. Silakan coba lagi.",
+          );
+          setIsLoading(false);
+          return;
+        }
+
+        await supabase.from("property_members").insert({
+          property_id: createdProp.id,
+          user_id: user.id,
+          role: "owner",
+        });
+
+        const count = pendingProperty.totalRooms;
+        const roomsToInsert = Array.from({ length: count }, (_, i) => {
+          const floor = Math.floor(i / 10) + 1;
+          const roomNo = floor * 100 + (i % 10) + 1;
+          return {
+            property_id: createdProp!.id,
+            room_no: roomNo,
+            floor,
+            type: i % 7 === 0 ? "Deluxe" : "Standard",
+            price: i % 7 === 0 ? 1800000 : 1200000,
+            is_vip: i % 7 === 0,
+            current_status: "vacant",
+          };
+        });
+        const { data: createdRooms } = await supabase
+          .from("rooms")
+          .insert(roomsToInsert)
+          .select("id, room_no, floor");
+
+        if (createdRooms && createdRooms.length > 0) {
+          const brands = ["Daikin", "Panasonic", "Sharp", "LG", "Gree"];
+          await supabase.from("ac_units").insert(
+            createdRooms.map((r) => ({
+              property_id: createdProp!.id,
+              room_id: r.id,
+              brand: brands[r.room_no % brands.length],
+              pk: r.floor === 1 ? "3/4 PK" : "1/2 PK",
+              last_service_date: "2026-12-11",
+            })),
+          );
+        }
+
+        await supabase.from("wa_rules").insert([
+          {
+            property_id: createdProp.id,
+            id: "h3",
+            rule_name: "Pengingat H-3 Jatuh Tempo",
+            scheduled_time: "08:00",
+            is_active: true,
+            template_tag: "Template H-3",
+            template_body:
+              "Halo Kak {nama_penghuni}, tagihan sewa kamar {nomor_kamar} sebesar Rp{nominal_tagihan} jatuh tempo pada {tanggal_jatuh_tempo}. Mohon transfer ke {rekening_bank}.",
+          },
+          {
+            property_id: createdProp.id,
+            id: "h0",
+            rule_name: "Pengingat Hari H Jatuh Tempo",
+            scheduled_time: "09:00",
+            is_active: true,
+            template_tag: "Template Hari H",
+            template_body:
+              "Halo Kak {nama_penghuni}, hari ini ({tanggal_jatuh_tempo}) jatuh tempo sewa kamar {nomor_kamar} Rp{nominal_tagihan}. Transfer ke {rekening_bank}.",
+          },
+          {
+            property_id: createdProp.id,
+            id: "late",
+            rule_name: "Peringatan Tunggakan H+1",
+            scheduled_time: "10:00",
+            is_active: true,
+            template_tag: "Template Tunggakan",
+            template_body:
+              "Halo Kak {nama_penghuni}, tagihan kamar {nomor_kamar} Rp{nominal_tagihan} melewati jatuh tempo {tanggal_jatuh_tempo}.",
+          },
+          {
+            property_id: createdProp.id,
+            id: "receipt",
+            rule_name: "Kuitansi Pembayaran Lunas",
+            scheduled_time: null,
+            is_active: true,
+            template_tag: "Kuitansi Lunas Digital",
+            template_body:
+              "Terima kasih Kak {nama_penghuni}! Pembayaran sewa kamar {nomor_kamar} sebesar Rp{nominal_tagihan} telah kami terima.",
+          },
+        ]);
+
+        await supabase.from("vendors").insert([
+          {
+            property_id: createdProp.id,
+            name: "CV Sejuk Abadi",
+            specialty: "Servis AC & Cuci Unit",
+            phone: "081234567801",
+            categories: ["AC"],
+            tags: ["AC", "Cuci Rutin"],
+          },
+          {
+            property_id: createdProp.id,
+            name: "Pak Slamet Ledeng",
+            specialty: "Pompa Air & Pipa",
+            phone: "081234567802",
+            categories: ["Pompa Air & Ledeng"],
+            tags: ["Ledeng", "Toren"],
+          },
+          {
+            property_id: createdProp.id,
+            name: "Toko Listrik Terang Jaya",
+            specialty: "Instalasi & Token",
+            phone: "081234567803",
+            categories: ["Listrik"],
+            tags: ["Listrik", "Kabel"],
+          },
+        ]);
+
+        localStorage.removeItem("sk_pending_property");
         router.push("/app");
         return;
       }

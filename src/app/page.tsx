@@ -2,6 +2,7 @@ import LandingNavbar from "@/components/landing/LandingNavbar";
 import HeroSection from "@/components/landing/HeroSection";
 import ProblemSolution from "@/components/landing/ProblemSolution";
 import FeaturesSection from "@/components/landing/FeaturesSection";
+import CloudArchitectureSection from "@/components/landing/CloudArchitectureSection";
 import PricingCalculator from "@/components/landing/PricingCalculator";
 import TestimonialsFaq from "@/components/landing/TestimonialsFaq";
 import LandingFooter from "@/components/landing/LandingFooter";
@@ -20,6 +21,7 @@ export default function HomePage() {
         <HeroSection />
         <ProblemSolution />
         <FeaturesSection />
+        <CloudArchitectureSection />
         <PricingCalculator />
         <TestimonialsFaq />
       </main>

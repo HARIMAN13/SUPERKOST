@@ -24,6 +24,16 @@ export default function StaffPage() {
     (i) => i.status === "paid" && i.paidOn === TODAY,
   )
   const openTickets = s.tickets.filter((t) => t.status === "open")
+  const wibHour = Number(
+    new Date().toLocaleTimeString("id-ID", {
+      hour: "2-digit",
+      hour12: false,
+      timeZone: "Asia/Jakarta",
+    }),
+  )
+  const shiftLabel =
+    wibHour < 12 ? "Shift Pagi" : wibHour < 18 ? "Shift Siang" : "Shift Malam"
+  const staffDisplayName = s.userProfile?.full_name || "Pak Darto"
 
   const big = [
     {
@@ -62,8 +72,8 @@ export default function StaffPage() {
           <p className="text-[12px] font-medium text-slate-500">
             {fmtDate(TODAY)} · {s.property.name}
           </p>
-          <h1 className="font-display text-[24px] font-bold tracking-tight text-[#2B211A]">
-            Halo, Pak Darto — Shift Pagi
+          <h1 className="font-display text-[22px] sm:text-[24px] font-bold tracking-tight text-[#2B211A]">
+            Halo, {staffDisplayName} — {shiftLabel}
           </h1>
         </div>
       </div>
@@ -216,18 +226,12 @@ export default function StaffPage() {
               className="h-11 w-full text-[13px]"
               disabled={done === 0}
               onClick={() => {
-                s.wa.push([
+                s.logWaOutbox([
                   {
-                    propId: s.propId,
-                    time: new Date()
-                      .toLocaleTimeString("id-ID", {
-                        hour: "2-digit",
-                        minute: "2-digit",
-                      })
-                      .replace(".", ":"),
                     room: null,
                     name: "Owner",
                     tpl: "Laporan Shift Penjaga",
+                    body: `[${shiftLabel}] ${staffDisplayName}: ${done}/${s.tasks.length} checklist selesai di ${s.property.name}.`,
                   },
                 ])
                 s.notify(

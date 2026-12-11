@@ -10,6 +10,9 @@ import {
   Mail,
   UserCheck,
   AlertCircle,
+  ShieldCheck,
+  Database,
+  CheckCircle2,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
@@ -19,13 +22,15 @@ export default function LoginForm() {
   const [email, setEmail] = useState("maulana@superkost.id");
   const [password, setPassword] = useState("Superkost2026!");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(true);
   const [isLoading, setIsLoading] = useState(false);
+  const [resetBusy, setResetBusy] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [resetNotice, setResetNotice] = useState<string | null>(null);
 
   const handleRoleChange = (newRole: "owner" | "staff") => {
     setRole(newRole);
     setErrorMessage(null);
+    setResetNotice(null);
     if (newRole === "owner") {
       setEmail("maulana@superkost.id");
       setPassword("Superkost2026!");
@@ -35,9 +40,46 @@ export default function LoginForm() {
     }
   };
 
+  const handleForgotPassword = async (e: React.MouseEvent) => {
+    e.preventDefault();
+    setErrorMessage(null);
+    setResetNotice(null);
+
+    if (!email.trim() || !email.includes("@")) {
+      setErrorMessage("Masukkan alamat email akun terlebih dahulu untuk mengirim tautan reset sandi.");
+      return;
+    }
+
+    if (!supabase) {
+      setResetNotice("Mode lokal aktif. Gunakan akun demo yang tertera di bawah untuk uji coba.");
+      return;
+    }
+
+    setResetBusy(true);
+    try {
+      const redirectTo =
+        typeof window !== "undefined" ? `${window.location.origin}/login` : undefined;
+      const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
+        redirectTo,
+      });
+      if (error) {
+        setErrorMessage(`Gagal mengirim email reset: ${error.message}`);
+      } else {
+        setResetNotice(
+          `Tautan reset kata sandi telah dikirim ke ${email.trim()}. Periksa kotak masuk atau folder spam Anda.`,
+        );
+      }
+    } catch {
+      setErrorMessage("Tidak dapat memproses permintaan reset sandi saat ini.");
+    } finally {
+      setResetBusy(false);
+    }
+  };
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMessage(null);
+    setResetNotice(null);
     setIsLoading(true);
 
     if (!supabase) {
@@ -58,7 +100,7 @@ export default function LoginForm() {
         setErrorMessage(
           error.message === "Invalid login credentials"
             ? "Email atau kata sandi tidak cocok. Silakan periksa kembali."
-            : error.message
+            : error.message,
         );
         setIsLoading(false);
         return;
@@ -94,10 +136,10 @@ export default function LoginForm() {
             <span className="ml-1 size-2 rounded-full bg-[#9A7B4F]" />
           </div>
           <h2 className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-[#2B211A]">
-            Masuk ke Cockpit Properti
+            Masuk ke Live Cloud Cockpit
           </h2>
           <p className="mt-1 text-xs sm:text-sm text-stone-500">
-            Pusat kendali operasional, tagihan, dan keuangan kos Anda.
+            Autentikasi terhubung langsung ke PostgreSQL Supabase &amp; Row-Level Security.
           </p>
         </div>
       </div>
@@ -136,17 +178,17 @@ export default function LoginForm() {
                 htmlFor="email"
                 className="block text-xs font-semibold text-stone-700 mb-1.5"
               >
-                Email atau No. WhatsApp
+                Alamat Email
               </label>
               <div className="relative">
                 <input
                   id="email"
                   name="email"
-                  type="text"
+                  type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  placeholder="nama@email.com atau 08123456789"
+                  placeholder="nama@email.com"
                   className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C] focus:ring-2 focus:ring-[#5C432C]/15 transition-all"
                 />
                 <Mail className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -161,16 +203,14 @@ export default function LoginForm() {
                 >
                   Kata Sandi
                 </label>
-                <a
-                  href="#"
-                  onClick={(e) => {
-                    e.preventDefault();
-                    alert("Petunjuk reset password akan dikirim via WhatsApp nomor terdaftar.");
-                  }}
-                  className="text-[11px] font-semibold text-[#5C432C] hover:text-[#2B211A]"
+                <button
+                  type="button"
+                  disabled={resetBusy}
+                  onClick={handleForgotPassword}
+                  className="text-[11px] font-semibold text-[#5C432C] hover:text-[#2B211A] disabled:opacity-50"
                 >
-                  Lupa sandi?
-                </a>
+                  {resetBusy ? "Mengirim..." : "Lupa sandi?"}
+                </button>
               </div>
               <div className="relative">
                 <input
@@ -197,24 +237,22 @@ export default function LoginForm() {
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1">
-              <label className="flex items-center gap-2 cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={rememberMe}
-                  onChange={(e) => setRememberMe(e.target.checked)}
-                  className="rounded border-stone-300 accent-[#5C432C] size-4"
-                />
-                <span className="text-xs text-stone-600">
-                  Ingat perangkat ini selama 30 hari
-                </span>
-              </label>
+            <div className="flex items-center gap-2 rounded-lg bg-[#FAF8F5] border border-stone-200/80 px-3 py-2 text-[11px] text-stone-600">
+              <ShieldCheck className="size-4 shrink-0 text-emerald-700" />
+              <span>Sesi terenkripsi oleh Supabase Auth &amp; Row-Level Security</span>
             </div>
 
             {errorMessage && (
               <div className="flex items-start gap-2 rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
                 <AlertCircle className="size-4 shrink-0 text-rose-600 mt-0.5" />
                 <span>{errorMessage}</span>
+              </div>
+            )}
+
+            {resetNotice && (
+              <div className="flex items-start gap-2 rounded-lg bg-emerald-50 border border-emerald-200 p-3 text-xs text-emerald-800">
+                <CheckCircle2 className="size-4 shrink-0 text-emerald-600 mt-0.5" />
+                <span>{resetNotice}</span>
               </div>
             )}
 
@@ -227,33 +265,40 @@ export default function LoginForm() {
                 <span>Memverifikasi Akun...</span>
               ) : (
                 <>
-                  <span>Masuk ke Dashboard</span>
+                  <span>Masuk ke Live Cloud App</span>
                   <ArrowRight className="size-4 text-[#C5A572]" />
                 </>
               )}
             </button>
           </form>
 
-          {/* Direct Demo Bypass */}
+          {/* Direct Demo & Sandbox Distinction */}
           <div className="mt-6 pt-5 border-t border-stone-100 space-y-3">
-            <div className="rounded-xl border border-[#E2D3C1] bg-[#FAF8F5] p-3 text-[11px] text-stone-600">
-              <p className="font-bold text-[#2B211A]">
-                Akun Demo Live Database (Supabase):
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 text-[11px] text-stone-700">
+              <p className="flex items-center gap-1.5 font-bold text-[#2B211A]">
+                <Database className="size-3.5 text-emerald-700" />
+                Jalur 1 · Live Cloud DB (Data Permanen ke Supabase):
               </p>
-              <p className="mt-0.5">
+              <p className="mt-1">
                 • <b>Owner:</b> <span className="font-mono">maulana@superkost.id</span> / <span className="font-mono">Superkost2026!</span>
               </p>
               <p>
                 • <b>Staf:</b> <span className="font-mono">darto.staf@superkost.id</span> / <span className="font-mono">Superkost2026!</span>
               </p>
             </div>
-            <Link
-              href="/app"
-              className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-[#FAF8F5] py-2.5 text-xs font-semibold text-[#2B211A] hover:bg-stone-100 transition-colors"
-            >
-              <UserCheck className="size-3.5 text-[#5C432C]" />
-              <span>Masuk Langsung Sebagai Mode Tamu (Demo Tanpa Login)</span>
-            </Link>
+
+            <div className="space-y-1.5">
+              <Link
+                href="/app"
+                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-[#FAF8F5] py-2.5 text-xs font-semibold text-[#2B211A] hover:bg-stone-100 transition-colors"
+              >
+                <UserCheck className="size-3.5 text-[#5C432C]" />
+                <span>Jalur 2 · Buka Sandbox Demo (Tanpa Login, Lokal)</span>
+              </Link>
+              <p className="text-center text-[10.5px] text-stone-400">
+                Mode Sandbox berjalan 100% di browser tanpa menyentuh database cloud.
+              </p>
+            </div>
           </div>
 
           <div className="mt-5 text-center">

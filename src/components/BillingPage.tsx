@@ -56,6 +56,8 @@ export default function BillingPage({
     [rooms],
   )
   const [filter, setFilter] = useState<Filter>("all")
+  const [bankFilter, setBankFilter] = useState<string>("all")
+  const [sortAsc, setSortAsc] = useState(true)
   const [q, setQ] = useState("")
   const store = useStore()
   const firstVerify = rooms.find((r) => r.status === "verify")?.no ?? null
@@ -67,13 +69,27 @@ export default function BillingPage({
     s === "all"
       ? invoices.length
       : invoices.filter((r) => r.status === s).length
-  const shown = invoices.filter(
-    (r) =>
-      (filter === "all" || r.status === filter) &&
-      (!q ||
-        String(r.no).includes(q) ||
-        r.tenant?.toLowerCase().includes(q.toLowerCase())),
-  )
+  const shown = invoices
+    .filter((r) => {
+      const t = store.tenants.find((x) => x.id === r.tenantId)
+      const inv = store.invoices.find((i) => i.id === r.invoiceId)
+      const bankMatch =
+        bankFilter === "all" ||
+        (t?.bank ?? "").toLowerCase().includes(bankFilter.toLowerCase()) ||
+        (inv?.method ?? "").toLowerCase().includes(bankFilter.toLowerCase())
+      return (
+        (filter === "all" || r.status === filter) &&
+        bankMatch &&
+        (!q ||
+          String(r.no).includes(q) ||
+          r.tenant?.toLowerCase().includes(q.toLowerCase()))
+      )
+    })
+    .sort((a, b) =>
+      sortAsc
+        ? ORDER[a.status] - ORDER[b.status] || a.no - b.no
+        : ORDER[a.status] - ORDER[b.status] || b.no - a.no,
+    )
   const current = invoices.find((r) => r.no === selected) ?? null
 
   const total = invoices.reduce((s, r) => s + r.price, 0)
@@ -235,10 +251,10 @@ export default function BillingPage({
         ))}
       </div>
 
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] gap-4 xl:h-[calc(100vh-290px)] xl:min-h-[560px]">
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] gap-4 xl:h-[calc(100vh-250px)] xl:min-h-[540px] xl:max-h-[680px]">
         {/* LEFT: ledger */}
         <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-[#E6E2D8] bg-white">
-          <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+          <div className="flex flex-wrap items-center justify-between gap-2.5 px-4 py-3">
             <div className="flex overflow-x-auto max-w-full rounded-lg bg-[#F3F0EA] p-0.5 scrollbar-none">
               {tabs.map(([k, label]) => {
                 const on = filter === k
@@ -252,7 +268,7 @@ export default function BillingPage({
                   <button
                     key={k}
                     onClick={() => setFilter(k)}
-                    className={`flex items-center gap-1.5 rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
+                    className={`flex whitespace-nowrap items-center gap-1.5 rounded-md px-2.5 py-1 text-[11.5px] font-medium transition-colors ${
                       on
                         ? "bg-white text-slate-900 shadow-sm"
                         : "text-slate-500 hover:text-slate-800"
@@ -267,14 +283,32 @@ export default function BillingPage({
                 )
               })}
             </div>
-            <div className="relative w-[210px]">
-              <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                placeholder="Cari kamar / penghuni"
-                className="h-8 w-full rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] pl-8 pr-2 text-[12px] outline-none placeholder:text-slate-400 focus:border-[#5C432C] focus:bg-white"
-              />
+            <div className="flex flex-wrap items-center gap-2">
+              <div className="flex items-center gap-1">
+                {["all", "BCA", "Mandiri", "BRI", "BNI"].map((b) => (
+                  <button
+                    key={b}
+                    type="button"
+                    onClick={() => setBankFilter(b)}
+                    className={`rounded-md border px-2 py-1 text-[10.5px] font-semibold transition-colors ${
+                      bankFilter === b
+                        ? "border-[#5C432C] bg-[#F6EFE6] text-[#5C432C]"
+                        : "border-[#E6E2D8] bg-white text-slate-500 hover:text-slate-800"
+                    }`}
+                  >
+                    {b === "all" ? "Semua Bank" : b}
+                  </button>
+                ))}
+              </div>
+              <div className="relative w-full sm:w-[190px]">
+                <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
+                <input
+                  value={q}
+                  onChange={(e) => setQ(e.target.value)}
+                  placeholder="Cari kamar / penghuni"
+                  className="h-8 w-full rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] pl-8 pr-2 text-[12px] outline-none placeholder:text-slate-400 focus:border-[#5C432C] focus:bg-white"
+                />
+              </div>
             </div>
           </div>
 
@@ -337,8 +371,8 @@ export default function BillingPage({
             </div>
           )}
 
-          <div className="min-h-0 flex-1 overflow-y-auto">
-            <table className="w-full text-[12.5px]">
+          <div className="min-h-0 flex-1 overflow-auto">
+            <table className="w-full min-w-[600px] text-[12.5px]">
               <thead className="sticky top-0 z-10 bg-[#F3EFE8] border-b border-[#E6E2D8] text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-stone-600">
                 <tr>
                   <th className="w-10 py-2.5 pl-4">
@@ -354,9 +388,14 @@ export default function BillingPage({
                     />
                   </th>
                   <th className="py-2.5 pr-2">
-                    <span className="inline-flex items-center gap-1">
-                      No. Kamar <ArrowUpDown className="size-3 opacity-60" />
-                    </span>
+                    <button
+                      type="button"
+                      onClick={() => setSortAsc((v) => !v)}
+                      className="inline-flex items-center gap-1 hover:text-[#2B211A]"
+                      title="Urutkan berdasarkan nomor kamar"
+                    >
+                      No. Kamar <ArrowUpDown className="size-3 opacity-70" />
+                    </button>
                   </th>
                   <th className="py-2.5 pr-2">Nama Penghuni</th>
                   <th className="py-2.5 pr-2">Periode Sewa</th>
@@ -576,6 +615,8 @@ function Inspector({
   }
 
   const inv = store.invoices.find((i) => i.id === room.invoiceId)
+  const tenantObj = store.tenants.find((t) => t.id === room.tenantId)
+  const dueDateLabel = `${String(tenantObj?.dueDay ?? 10).padStart(2, "0")} Des 2026`
   const rc = inv?.proof ?? {
     uploaded: "Hari ini, 08:30 WIB",
     txTime: "08:27",
@@ -625,8 +666,8 @@ function Inspector({
             <dl className="mt-3 space-y-1.5 border-t border-dashed border-[#E6E2D8] pt-3 text-[12px]">
               {[
                 ["Penghuni", room.tenant],
-                ["Jatuh tempo", "12 Des 2026"],
-                ["Metode", paid ? (inv?.method ?? "Transfer") : "—"],
+                ["Jatuh tempo", dueDateLabel],
+                ["Metode", paid ? (inv?.method ?? `Transfer ${tenantObj?.bank ?? "Bank"}`) : "—"],
                 ["Kuitansi", paid ? "Terbit otomatis" : "Belum terbit"],
               ].map(([k, v]) => (
                 <div key={k} className="flex justify-between">
@@ -680,8 +721,8 @@ function Inspector({
     },
     {
       icon: Landmark,
-      title: "Rekening Tujuan Cocok",
-      v: "BCA a/n Muhamad Maulana Rizki",
+      title: `Rekening Tujuan & Pengirim (${tenantObj?.bank ?? "BCA"})`,
+      v: store.property.bankInfo,
     },
     {
       icon: CalendarClock,
@@ -704,9 +745,14 @@ function Inspector({
         {/* Receipt preview */}
         <div className="overflow-hidden rounded-xl border border-[#E6E2D8] bg-white">
           <div className="flex items-center justify-between border-b border-[#E6E2D8] px-3 py-1.5">
-            <p className="text-[11px] font-medium text-slate-500">
-              bukti_transfer_{room.no}.jpg · 284 KB
-            </p>
+            <div className="flex items-center gap-1.5 min-w-0">
+              <p className="truncate text-[11px] font-medium text-slate-500">
+                bukti_transfer_{room.no}.jpg · 284 KB
+              </p>
+              <span className="shrink-0 rounded bg-amber-50 px-1.5 py-0.5 text-[9.5px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+                Simulasi Mutasi
+              </span>
+            </div>
             <div className="flex items-center gap-0.5">
               <IconBtn
                 label="Perkecil"

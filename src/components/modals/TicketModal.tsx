@@ -2,7 +2,7 @@ import { ClipboardList, Camera } from "lucide-react"
 import { useState } from "react"
 import { useStore } from "@/store/store"
 import { TODAY, fmtDate, type TicketCategory } from "@/lib/data"
-import { VENDORS, JOBS, DEFAULT_COST } from "@/lib/vendors"
+import { VENDORS as DEFAULT_VENDORS, JOBS, DEFAULT_COST } from "@/lib/vendors"
 import { ModalShell, Field, SelectBox, MoneyInput, Btn, inputCls } from "../ui"
 
 const CATS: TicketCategory[] = [
@@ -22,13 +22,14 @@ export default function TicketModal({
   onClose: () => void
 }) {
   const s = useStore()
+  const activeVendors = s.vendorsList.length > 0 ? s.vendorsList : DEFAULT_VENDORS
   const [cat, setCat] = useState<TicketCategory>(category ?? "AC")
   const [room, setRoom] = useState<number>(
-    roomNo ?? s.stats.acOverdue[0]?.room ?? s.rooms[0].no,
+    roomNo ?? s.stats.acOverdue[0]?.room ?? s.rooms[0]?.no ?? 0,
   )
   const [job, setJob] = useState(JOBS[cat][0])
   const vendorFor = (c: TicketCategory) =>
-    VENDORS.find((v) => v.categories.includes(c))?.name ?? VENDORS[0].name
+    activeVendors.find((v) => v.categories.includes(c))?.name ?? activeVendors[0].name
   const [vendor, setVendor] = useState(vendorFor(cat))
   const [date, setDate] = useState(TODAY)
   const [cost, setCost] = useState(DEFAULT_COST[cat])
@@ -85,8 +86,8 @@ export default function TicketModal({
         </>
       }
     >
-      <div className="grid grid-cols-2 gap-3 px-5 py-4">
-        <div className="col-span-2 flex flex-wrap gap-1.5">
+      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 px-5 py-4">
+        <div className="sm:col-span-2 flex flex-wrap gap-1.5">
           {CATS.map((c) => (
             <button
               key={c}
@@ -123,7 +124,7 @@ export default function TicketModal({
         </Field>
         <Field label="Vendor / Teknisi">
           <SelectBox value={vendor} onChange={setVendor}>
-            {VENDORS.map((v) => (
+            {activeVendors.map((v) => (
               <option key={v.name}>{v.name}</option>
             ))}
           </SelectBox>

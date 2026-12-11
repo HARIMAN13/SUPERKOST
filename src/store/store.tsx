@@ -11,7 +11,6 @@ import {
 import { supabase } from "@/lib/supabase"
 import type { User } from "@supabase/supabase-js"
 import {
-  emptyDb,
   createSeed,
   PROPERTIES,
   PERIOD,
@@ -19,6 +18,8 @@ import {
   TODAY,
   nowTime,
   acHealth,
+  fmtShort,
+  rupiah,
   type DB,
   type PropId,
   type Room,
@@ -28,13 +29,36 @@ import {
   type TicketCategory,
   type Invoice,
 } from "@/lib/data"
-import { useWhatsApp, shortName } from "@/lib/wa"
+import { VENDORS } from "@/lib/vendors"
+import { INITIAL_RULES, useWhatsApp, shortName, type OutMsg, type Rule, type RuleId } from "@/lib/wa"
+import { Droplets, MapPin, Phone, Snowflake, Wrench, Zap } from "lucide-react"
 
 export interface UserProfile {
   id: string
   full_name: string
   phone: string | null
   role: "owner" | "staff"
+}
+
+export interface VendorItem {
+  name: string
+  role: string
+  icon: typeof Snowflake
+  rating: number
+  jobs: number
+  phone: string
+  contact: { label: string; value: string; icon: typeof Phone }
+  action: "wa" | "catalog"
+  tags: string[]
+  categories: TicketCategory[]
+}
+
+export interface ActivityItem {
+  id: string
+  title: string
+  sub: string
+  time: string
+  tone: "emerald" | "amber" | "brown" | "rose"
 }
 
 export type Page = "dashboard" | "rooms" | "tenants" | "billing" | "deposits" | "finance" | "maintenance" | "staff" | "whatsapp"
@@ -62,6 +86,19 @@ export interface CheckInInput {
   ktp?: string
   method: string
 }
+
+const VALID_PAGES: Page[] = [
+  "dashboard",
+  "rooms",
+  "tenants",
+  "billing",
+  "deposits",
+  "finance",
+  "maintenance",
+  "staff",
+  "whatsapp",
+]
+const OWNER_ONLY_PAGES: Page[] = ["deposits", "finance", "whatsapp"]
 
 const TASKS = [
   {
@@ -131,16 +168,78 @@ function buildRooms(db: DB, propId: PropId): Room[] {
       ...r,
       status:
         inv?.status === "void" || !inv
-          ? "paid" as const
-          : inv.status as Room["status"],
+          ? ("paid" as const)
+          : (inv.status as Room["status"]),
       tenant: t.name,
       tenantId: t.id,
       invoiceId: inv?.id,
       paidOn,
-      paidUntil: `${String(t.dueDay).padStart(2, "0")} Jan`,
+      paidUntil: `${String(t.dueDay).padStart(2, "0")} Jan 2027`,
       overdueDays: inv?.overdueDays,
     }
   })
+}
+
+function vendorIconFor(cats: TicketCategory[]) {
+  if (cats.includes("AC")) return Snowflake
+  if (cats.includes("Pompa Air & Ledeng")) return Droplets
+  if (cats.includes("Listrik")) return Zap
+  return Wrench
+}
+
+function defaultAcUnitsPayload(
+  propUuid: string,
+  rooms: { id: string; room_no: number; floor: number }[],
+) {
+  const brands = ["Daikin", "Panasonic", "Sharp", "LG", "Gree"]
+  return rooms.map((r) => ({
+    property_id: propUuid,
+    room_id: r.id,
+    brand: brands[r.room_no % brands.length],
+    pk: r.floor === 1 ? "3/4 PK" : "1/2 PK",
+    last_service_date: TODAY,
+  }))
+}
+
+function defaultWaRulesPayload(propUuid: string) {
+  return INITIAL_RULES.map((r) => ({
+    property_id: propUuid,
+    id: r.id,
+    rule_name: r.name,
+    scheduled_time: r.time,
+    is_active: r.on,
+    template_tag: r.tag,
+    template_body: r.template,
+  }))
+}
+
+function defaultVendorsPayload(propUuid: string) {
+  return [
+    {
+      property_id: propUuid,
+      name: "CV Sejuk Abadi",
+      specialty: "Servis AC & Cuci Unit",
+      phone: "081234567801",
+      categories: ["AC"],
+      tags: ["AC", "Cuci Rutin"],
+    },
+    {
+      property_id: propUuid,
+      name: "Pak Slamet Ledeng",
+      specialty: "Pompa Air & Pipa",
+      phone: "081234567802",
+      categories: ["Pompa Air & Ledeng"],
+      tags: ["Ledeng", "Toren"],
+    },
+    {
+      property_id: propUuid,
+      name: "Toko Listrik Terang Jaya",
+      specialty: "Instalasi & Token",
+      phone: "081234567803",
+      categories: ["Listrik"],
+      tags: ["Listrik", "Kabel"],
+    },
+  ]
 }
 
 function useStoreValue() {
@@ -159,19 +258,58 @@ function useStoreValue() {
       at: t.id === "toren" ? "07:05" : "",
     })),
   )
-  const [nextGenerated, setNextGenerated] = useState<Record<string, boolean>>(
-    {},
-  )
+  const [nextGenerated, setNextGenerated] = useState<Record<string, boolean>>({})
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false)
   const [sidebarOpen, setSidebarOpen] = useState(true)
   const [userRole, setUserRole] = useState<"owner" | "staff">("owner")
   const [currentUser, setCurrentUser] = useState<User | null>(null)
   const [userProfile, setUserProfile] = useState<UserProfile | null>(null)
   const [activePropertyUuid, setActivePropertyUuid] = useState<string | null>(null)
-  const [propertiesList, setPropertiesList] = useState<{ id: string; slug: string; name: string }[]>([])
+  const [propertiesList, setPropertiesList] = useState<
+    { id: string; slug: string; name: string; area?: string; bank_account_info?: string | null }[]
+  >([])
+  const [remoteSummaries, setRemoteSummaries] = useState<
+    Record<string, { rooms: number; overdue: number }>
+  >({})
+  const [vendorsList, setVendorsList] = useState<VendorItem[]>(VENDORS as VendorItem[])
   const [isAuthLoading, setIsAuthLoading] = useState(true)
+  const [isDataLoading, setIsDataLoading] = useState(false)
+  const [dbError, setDbError] = useState<string | null>(null)
+  const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
+  const [syncNonce, setSyncNonce] = useState(0)
+  const deepLinkedPageRef = useRef<Page | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
   const wa = useWhatsApp()
+
+  const notify = useCallback((msg: string) => {
+    window.clearTimeout(toastTimer.current)
+    setToast({ id: Date.now(), msg })
+    toastTimer.current = window.setTimeout(() => setToast(null), 3500)
+  }, [])
+
+  const reportWriteErr = useCallback(
+    (action: string, error: { message: string } | null | undefined) => {
+      if (!error) return false
+      notify(`Gagal sinkronisasi (${action}): ${error.message}`)
+      return true
+    },
+    [notify],
+  )
+
+  // Read optional ?page= & ?tab= deep links from Landing Page / external links
+  useEffect(() => {
+    if (typeof window === "undefined") return
+    const params = new URLSearchParams(window.location.search)
+    const targetPage = params.get("page") as Page | null
+    const targetTab = params.get("tab") as FinanceTab | null
+    if (targetPage && VALID_PAGES.includes(targetPage)) {
+      deepLinkedPageRef.current = targetPage
+      setPage(targetPage)
+    }
+    if (targetTab === "kas" || targetTab === "laba") {
+      setFinanceTab(targetTab)
+    }
+  }, [])
 
   useEffect(() => {
     if (!supabase) {
@@ -184,11 +322,19 @@ function useStoreValue() {
 
     async function loadSession() {
       try {
+        setDbError(null)
         const {
           data: { session },
+          error: sessErr,
         } = await client.auth.getSession()
 
         if (!isMounted) return
+        if (sessErr) {
+          setDbError(`Gagal membaca sesi auth: ${sessErr.message}`)
+          setIsAuthLoading(false)
+          return
+        }
+
         setCurrentUser(session?.user ?? null)
 
         if (!session?.user) {
@@ -203,39 +349,76 @@ function useStoreValue() {
           .single()
 
         if (isMounted && profile) {
-          setUserProfile(profile)
-          setUserRole(profile.role === "staff" ? "staff" : "owner")
+          const role = profile.role === "staff" ? "staff" : "owner"
+          setUserProfile({ ...profile, role })
+          setUserRole(role)
+          if (role === "staff") {
+            const requested = deepLinkedPageRef.current
+            if (!requested || OWNER_ONLY_PAGES.includes(requested)) {
+              setPage("staff")
+            }
+          }
         }
 
-        const { data: props } = await client
+        const { data: props, error: propsError } = await client
           .from("properties")
-          .select("id, slug, name, area")
+          .select("id, slug, name, area, bank_account_info")
           .order("name")
 
-        // Jika user belum punya property → cek apakah ada pending property dari saat register
+        if (!isMounted) return
+
+        if (propsError) {
+          setDbError(`Akses tabel database gagal: ${propsError.message}`)
+          setIsAuthLoading(false)
+          return
+        }
+
+        // Handle pending property creation from /register flow
         if ((!props || props.length === 0) && session?.user) {
           try {
             const raw = localStorage.getItem("sk_pending_property")
             if (raw) {
               const pending = JSON.parse(raw) as {
-                slug: string; name: string; city: string; totalRooms: number; userId: string
+                slug: string
+                name: string
+                city: string
+                totalRooms: number
+                userId: string
               }
               if (!pending.userId || pending.userId === session.user.id) {
-                const { data: propData, error: propError } = await client
-                  .from("properties")
-                  .insert({
-                    slug: pending.slug,
-                    name: pending.name,
-                    area: pending.city,
-                    owner_id: session.user.id,
-                    default_deposit: 1000000,
-                  })
-                  .select("id")
-                  .single()
+                let insertedProp: { id: string; slug: string } | null = null
+                let insertErrMsg: string | null = null
 
-                if (!propError && propData) {
+                for (const candidateSlug of [
+                  pending.slug,
+                  `${pending.slug}-${Date.now().toString(36).slice(-4)}`,
+                ]) {
+                  const { data: propData, error: propError } = await client
+                    .from("properties")
+                    .insert({
+                      slug: candidateSlug,
+                      name: pending.name,
+                      area: pending.city,
+                      owner_id: session.user.id,
+                      default_deposit: 1000000,
+                    })
+                    .select("id, slug")
+                    .single()
+
+                  if (!propError && propData) {
+                    insertedProp = propData
+                    insertErrMsg = null
+                    break
+                  }
+                  insertErrMsg = propError?.message ?? "Gagal membuat properti"
+                  if (propError?.code !== "23505") break
+                }
+
+                if (insertErrMsg) {
+                  setDbError(`Onboarding properti gagal: ${insertErrMsg}`)
+                } else if (insertedProp) {
                   await client.from("property_members").insert({
-                    property_id: propData.id,
+                    property_id: insertedProp.id,
                     user_id: session.user.id,
                     role: "owner",
                   })
@@ -245,7 +428,7 @@ function useStoreValue() {
                     const floor = Math.floor(i / 10) + 1
                     const roomNo = floor * 100 + (i % 10) + 1
                     return {
-                      property_id: propData.id,
+                      property_id: insertedProp!.id,
                       room_no: roomNo,
                       floor,
                       type: i % 7 === 0 ? "Deluxe" : "Standard",
@@ -254,34 +437,99 @@ function useStoreValue() {
                       current_status: "vacant",
                     }
                   })
-                  await client.from("rooms").insert(roomsToInsert)
+                  const { data: createdRooms } = await client
+                    .from("rooms")
+                    .insert(roomsToInsert)
+                    .select("id, room_no, floor")
+
+                  if (createdRooms && createdRooms.length > 0) {
+                    await client
+                      .from("ac_units")
+                      .insert(defaultAcUnitsPayload(insertedProp.id, createdRooms))
+                  }
+                  await client
+                    .from("wa_rules")
+                    .insert(defaultWaRulesPayload(insertedProp.id))
+                  await client
+                    .from("vendors")
+                    .insert(defaultVendorsPayload(insertedProp.id))
+
                   localStorage.removeItem("sk_pending_property")
 
                   if (isMounted) {
-                    const freshProps = [{ id: propData.id, slug: pending.slug, name: pending.name, area: pending.city }]
+                    const freshProps = [
+                      {
+                        id: insertedProp.id,
+                        slug: insertedProp.slug,
+                        name: pending.name,
+                        area: pending.city,
+                      },
+                    ]
                     setPropertiesList(freshProps)
-                    setActivePropertyUuid(propData.id)
-                    setPropId(pending.slug as PropId)
+                    setRemoteSummaries({
+                      [insertedProp.slug]: { rooms: count, overdue: 0 },
+                    })
+                    setActivePropertyUuid(insertedProp.id)
+                    setPropId(insertedProp.slug as PropId)
                   }
+                  setIsAuthLoading(false)
                   return
                 }
               }
             }
           } catch {
-            // Gagal buat property dari pending → lanjut tanpa property
+            // Continue without pending property if localStorage parse fails
           }
         }
 
         if (isMounted && props && props.length > 0) {
-          setPropertiesList(props as { id: string; slug: string; name: string }[])
+          setPropertiesList(props)
+          const propIds = props.map((p) => p.id)
+
+          const [allRoomsRes, allOverdueRes] = await Promise.all([
+            client.from("rooms").select("property_id").in("property_id", propIds),
+            client
+              .from("invoices")
+              .select("property_id")
+              .in("property_id", propIds)
+              .eq("period", PERIOD)
+              .eq("status", "overdue"),
+          ])
+
+          if (isMounted) {
+            const roomCounts = new Map<string, number>()
+            for (const r of allRoomsRes.data ?? []) {
+              roomCounts.set(r.property_id, (roomCounts.get(r.property_id) ?? 0) + 1)
+            }
+            const overdueCounts = new Map<string, number>()
+            for (const inv of allOverdueRes.data ?? []) {
+              overdueCounts.set(
+                inv.property_id,
+                (overdueCounts.get(inv.property_id) ?? 0) + 1,
+              )
+            }
+            const summaries: Record<string, { rooms: number; overdue: number }> = {}
+            for (const p of props) {
+              summaries[p.slug] = {
+                rooms: roomCounts.get(p.id) ?? 0,
+                overdue: overdueCounts.get(p.id) ?? 0,
+              }
+            }
+            setRemoteSummaries(summaries)
+          }
+
           const matched = props.find((p) => p.slug === propId) ?? props[0]
           setActivePropertyUuid(matched.id)
           if (matched.slug !== propId) {
             setPropId(matched.slug as PropId)
           }
         }
-      } catch {
-        // Retain fallback data when remote session lookup fails
+      } catch (err: unknown) {
+        if (isMounted) {
+          setDbError(
+            err instanceof Error ? err.message : "Gagal memeriksa sesi Supabase.",
+          )
+        }
       } finally {
         if (isMounted) setIsAuthLoading(false)
       }
@@ -296,7 +544,13 @@ function useStoreValue() {
       setCurrentUser(session?.user ?? null)
       if (!session?.user) {
         setUserProfile(null)
+        setUserRole("owner")
         setActivePropertyUuid(null)
+        setPropertiesList([])
+        setRemoteSummaries({})
+        setDbError(null)
+        wa.reset()
+        setVendorsList(VENDORS as VendorItem[])
       } else {
         void loadSession()
       }
@@ -315,65 +569,128 @@ function useStoreValue() {
     }
     setCurrentUser(null)
     setUserProfile(null)
+    setUserRole("owner")
     setActivePropertyUuid(null)
     setPropertiesList([])
+    setRemoteSummaries({})
+    setDbError(null)
+    setLastSyncedAt(null)
     setDb(createSeed())
+    wa.reset()
+    setVendorsList(VENDORS as VendorItem[])
     setPropId("mulyorejo")
-  }, [])
+  }, [wa])
 
+  // Load full property dataset + subscribe to Supabase Realtime
   useEffect(() => {
     if (!supabase || !activePropertyUuid) return
 
     const client = supabase
+    const propUuid = activePropertyUuid
     let isMounted = true
+    let realtimeTimer: number | undefined
 
-    async function loadData() {
+    async function loadData(showLoader = false) {
+      if (showLoader && isMounted) setIsDataLoading(true)
       try {
-        const [roomsRes, tenantsRes, invoicesRes, expensesRes, depositsRes, ticketsRes, unitsRes, staffTasksRes] =
-          await Promise.all([
-            client
-              .from("rooms")
-              .select("id, room_no, floor, type, price, is_vip, current_status")
-              .eq("property_id", activePropertyUuid)
-              .order("room_no"),
-            client
-              .from("tenants")
-              .select("id, name, phone, bank_name, bank_account, ktp_url, start_date, due_day, is_active, end_date, emergency_contacts(name, relation, phone), current_room_id")
-              .eq("property_id", activePropertyUuid),
-            client
-              .from("invoices")
-              .select("id, period, due_date, amount, status, paid_on, payment_method, overdue_days, room_id, tenant_id, payment_proofs(uploaded_at, tx_time, bank_ref_no)")
-              .eq("property_id", activePropertyUuid)
-              .order("due_date", { ascending: false }),
-            client
-              .from("expenses")
-              .select("id, date, category, description, amount, source")
-              .eq("property_id", activePropertyUuid)
-              .order("date", { ascending: false }),
-            client
-              .from("deposits")
-              .select("id, room_id, tenant_id, amount, received_date, status, refund_amount, refund_bank_info, refund_date, deposit_deductions(item_name, amount)")
-              .eq("property_id", activePropertyUuid),
-            client
-              .from("service_tickets")
-              .select("id, category, job_title, vendor_name, scheduled_date, cost, notes, status, created_at, room_id")
-              .eq("property_id", activePropertyUuid)
-              .order("created_at", { ascending: false }),
-            client
-              .from("ac_units")
-              .select("id, brand, pk, last_service_date, room_id")
-              .eq("property_id", activePropertyUuid),
-            client
-              .from("staff_daily_tasks")
-              .select("task_key, is_done, completed_at_time")
-              .eq("property_id", activePropertyUuid)
-              .eq("task_date", TODAY),
-          ])
+        const [
+          roomsRes,
+          tenantsRes,
+          invoicesRes,
+          expensesRes,
+          depositsRes,
+          ticketsRes,
+          unitsRes,
+          staffTasksRes,
+          waRulesRes,
+          waOutboxRes,
+          vendorsRes,
+        ] = await Promise.all([
+          client
+            .from("rooms")
+            .select("id, room_no, floor, type, price, is_vip, current_status")
+            .eq("property_id", propUuid)
+            .order("room_no"),
+          client
+            .from("tenants")
+            .select(
+              "id, name, phone, bank_name, bank_account, ktp_url, start_date, due_day, is_active, end_date, emergency_contacts(name, relation, phone), current_room_id",
+            )
+            .eq("property_id", propUuid),
+          client
+            .from("invoices")
+            .select(
+              "id, period, due_date, amount, status, paid_on, payment_method, overdue_days, room_id, tenant_id, payment_proofs(uploaded_at, tx_time, bank_ref_no)",
+            )
+            .eq("property_id", propUuid)
+            .order("due_date", { ascending: false }),
+          client
+            .from("expenses")
+            .select("id, date, category, description, amount, source")
+            .eq("property_id", propUuid)
+            .order("date", { ascending: false }),
+          client
+            .from("deposits")
+            .select(
+              "id, room_id, tenant_id, amount, received_date, status, refund_amount, refund_bank_info, refund_date, deposit_deductions(item_name, amount)",
+            )
+            .eq("property_id", propUuid),
+          client
+            .from("service_tickets")
+            .select(
+              "id, category, job_title, vendor_name, scheduled_date, cost, notes, status, created_at, room_id",
+            )
+            .eq("property_id", propUuid)
+            .order("created_at", { ascending: false }),
+          client
+            .from("ac_units")
+            .select("id, brand, pk, last_service_date, room_id")
+            .eq("property_id", propUuid),
+          client
+            .from("staff_daily_tasks")
+            .select("task_key, is_done, completed_at_time")
+            .eq("property_id", propUuid)
+            .eq("task_date", TODAY),
+          client
+            .from("wa_rules")
+            .select(
+              "id, rule_name, scheduled_time, is_active, template_tag, template_body",
+            )
+            .eq("property_id", propUuid),
+          client
+            .from("wa_outbox")
+            .select(
+              "id, room_no, recipient_name, template_used, status, sent_at",
+            )
+            .eq("property_id", propUuid)
+            .order("sent_at", { ascending: false })
+            .limit(60),
+          client
+            .from("vendors")
+            .select("name, specialty, phone, contact_person, rating, total_jobs, tags, categories")
+            .eq("property_id", propUuid),
+        ])
 
         if (!isMounted) return
 
-        const roomsData = roomsRes.data ?? []
+        const firstErr = [
+          roomsRes.error,
+          tenantsRes.error,
+          invoicesRes.error,
+          expensesRes.error,
+          depositsRes.error,
+          ticketsRes.error,
+          unitsRes.error,
+          staffTasksRes.error,
+        ].find(Boolean)
 
+        if (firstErr) {
+          setDbError(`Gagal memuat data Supabase: ${firstErr.message}`)
+          return
+        }
+
+        setDbError(null)
+        const roomsData = roomsRes.data ?? []
         const roomsMap = new Map(roomsData.map((r) => [r.id, r.room_no]))
 
         const mappedRooms = roomsData.map((r) => ({
@@ -385,10 +702,17 @@ function useStoreValue() {
         }))
 
         const mappedTenants = (tenantsRes.data ?? []).map((t) => {
-          const roomNo = t.current_room_id ? (roomsMap.get(t.current_room_id) ?? null) : null
-          const contact = Array.isArray(t.emergency_contacts) && t.emergency_contacts.length > 0
-            ? (t.emergency_contacts[0] as { name?: string; relation?: string; phone?: string })
-            : { name: "", relation: "", phone: "" }
+          const roomNo = t.current_room_id
+            ? (roomsMap.get(t.current_room_id) ?? null)
+            : null
+          const contact =
+            Array.isArray(t.emergency_contacts) && t.emergency_contacts.length > 0
+              ? (t.emergency_contacts[0] as {
+                  name?: string
+                  relation?: string
+                  phone?: string
+                })
+              : { name: "", relation: "", phone: "" }
           return {
             id: t.id,
             propId,
@@ -455,10 +779,12 @@ function useStoreValue() {
           amount: Number(dep.amount),
           date: dep.received_date,
           status: dep.status,
-          deductions: (dep.deposit_deductions ?? []).map((d: { item_name: string; amount: number }) => ({
-            name: d.item_name,
-            amount: Number(d.amount),
-          })),
+          deductions: (dep.deposit_deductions ?? []).map(
+            (d: { item_name: string; amount: number }) => ({
+              name: d.item_name,
+              amount: Number(d.amount),
+            }),
+          ),
           refund: dep.refund_amount ? Number(dep.refund_amount) : undefined,
           refundBank: dep.refund_bank_info || undefined,
           refundDate: dep.refund_date || undefined,
@@ -495,7 +821,6 @@ function useStoreValue() {
           createdAt: t.created_at ? t.created_at.slice(0, 10) : TODAY,
         }))
 
-        // Fully replace all property data — no seed/mock data ever merged in
         setDb({
           rooms: { [propId]: mappedRooms } as DB["rooms"],
           tenants: mappedTenants,
@@ -506,31 +831,137 @@ function useStoreValue() {
           tickets: mappedTickets,
         })
 
+        // Keep current property summary synchronized
+        setRemoteSummaries((prev) => ({
+          ...prev,
+          [propId]: {
+            rooms: mappedRooms.length,
+            overdue: mappedInvoices.filter(
+              (i) => i.period === PERIOD && i.status === "overdue",
+            ).length,
+          },
+        }))
+
+        // Hydrate staff checklist
         const savedTasks = staffTasksRes.data ?? []
-        if (savedTasks.length > 0) {
-          const mapTasks = new Map(savedTasks.map((x) => [x.task_key, x]))
-          setTasks(
-            TASKS.map((t) => {
-              const found = mapTasks.get(t.id)
+        const mapTasks = new Map(savedTasks.map((x) => [x.task_key, x]))
+        setTasks(
+          TASKS.map((t) => {
+            const found = mapTasks.get(t.id)
+            return {
+              ...t,
+              done: found ? Boolean(found.is_done) : t.id === "toren",
+              at: found?.completed_at_time ?? (t.id === "toren" ? "07:05" : ""),
+            }
+          }),
+        )
+
+        // Hydrate WA rules & outbox from Supabase
+        const order: Record<RuleId, number> = { h3: 0, h0: 1, late: 2, receipt: 3 }
+        const remoteRules: Rule[] = (waRulesRes.data ?? [])
+          .map((r) => ({
+            id: r.id as RuleId,
+            name: r.rule_name,
+            time: r.scheduled_time ? String(r.scheduled_time).slice(0, 5) : null,
+            on: Boolean(r.is_active),
+            tag: r.template_tag || r.rule_name,
+            template: r.template_body,
+          }))
+          .sort((a, b) => (order[a.id] ?? 9) - (order[b.id] ?? 9))
+
+        const remoteOutbox: OutMsg[] = (waOutboxRes.data ?? []).map((m) => ({
+          id: Number(m.id),
+          propId,
+          time: m.sent_at
+            ? new Date(m.sent_at)
+                .toLocaleTimeString("id-ID", {
+                  hour: "2-digit",
+                  minute: "2-digit",
+                  timeZone: "Asia/Jakarta",
+                })
+                .replace(".", ":")
+            : nowTime(),
+          room: m.room_no ?? null,
+          name: shortName(m.recipient_name) || m.recipient_name,
+          tpl: m.template_used || "Notifikasi",
+          status: m.status === "read" ? "read" : m.status === "sending" ? "sending" : "delivered",
+        }))
+
+        wa.hydrate(
+          remoteRules.length > 0 ? remoteRules : INITIAL_RULES,
+          remoteOutbox,
+        )
+
+        // Hydrate vendors from Supabase
+        const dbVendors = vendorsRes.data ?? []
+        if (dbVendors.length > 0) {
+          setVendorsList(
+            dbVendors.map((v) => {
+              const cats = (v.categories ?? ["Bangunan & Lainnya"]) as TicketCategory[]
+              const isElectric = cats.includes("Listrik")
               return {
-                ...t,
-                done: found ? Boolean(found.is_done) : t.id === "toren",
-                at: found?.completed_at_time ?? (t.id === "toren" ? "07:05" : ""),
+                name: v.name,
+                role: v.specialty,
+                icon: vendorIconFor(cats),
+                rating: Number(v.rating ?? 4.8),
+                jobs: Number(v.total_jobs ?? 12),
+                phone: v.phone,
+                contact: {
+                  label: isElectric ? "Telepon / Toko" : v.contact_person || "Kontak",
+                  value: v.phone,
+                  icon: isElectric ? MapPin : Phone,
+                },
+                action: isElectric ? "catalog" : "wa",
+                tags: v.tags ?? [],
+                categories: cats,
               }
             }),
           )
+        } else {
+          setVendorsList(VENDORS as VendorItem[])
         }
-      } catch {
-        // Retain current state on failure
+
+        setLastSyncedAt(nowTime())
+      } catch (err: unknown) {
+        if (isMounted) {
+          setDbError(
+            err instanceof Error ? err.message : "Gagal terhubung ke Supabase.",
+          )
+        }
+      } finally {
+        if (isMounted) setIsDataLoading(false)
       }
     }
 
-    void loadData()
+    void loadData(true)
+
+    const channel = client
+      .channel(`superkost-prop-${propUuid}`)
+      .on(
+        "postgres_changes",
+        {
+          event: "*",
+          schema: "public",
+          filter: `property_id=eq.${propUuid}`,
+        },
+        () => {
+          window.clearTimeout(realtimeTimer)
+          realtimeTimer = window.setTimeout(() => {
+            void loadData(false)
+          }, 400)
+        },
+      )
+      .subscribe()
 
     return () => {
       isMounted = false
+      window.clearTimeout(realtimeTimer)
+      void client.removeChannel(channel)
     }
-  }, [activePropertyUuid, propId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activePropertyUuid, propId, syncNonce])
+
+  const triggerRefresh = useCallback(() => setSyncNonce((n) => n + 1), [])
 
   const property = useMemo(() => {
     const fromList = propertiesList.find((p) => p.slug === propId)
@@ -538,10 +969,15 @@ function useStoreValue() {
       return {
         id: fromList.slug as PropId,
         name: fromList.name,
-        area: (fromList as { area?: string }).area || "Surabaya",
+        area: fromList.area || "Surabaya",
+        bankInfo: fromList.bank_account_info || "BCA 1234567890 a/n Muhamad Maulana",
       }
     }
-    return PROPERTIES.find((p) => p.id === propId) || PROPERTIES[0]
+    const base = PROPERTIES.find((p) => p.id === propId) || PROPERTIES[0]
+    return {
+      ...base,
+      bankInfo: "BCA 1234567890 a/n Muhamad Maulana",
+    }
   }, [propertiesList, propId])
 
   const rooms = useMemo(() => buildRooms(db, propId), [db, propId])
@@ -606,24 +1042,78 @@ function useStoreValue() {
     }
   }, [invoices, expenses, deposits, rooms, units])
 
-  const notify = useCallback((msg: string) => {
-    window.clearTimeout(toastTimer.current)
-    setToast({ id: Date.now(), msg })
-    toastTimer.current = window.setTimeout(() => setToast(null), 3000)
-  }, [])
+  const activities = useMemo<ActivityItem[]>(() => {
+    const list: ActivityItem[] = []
+    invoices
+      .filter((i) => i.status === "paid" && i.paidOn)
+      .sort((a, b) => (b.paidOn ?? "").localeCompare(a.paidOn ?? ""))
+      .slice(0, 2)
+      .forEach((i) => {
+        const name = db.tenants.find((t) => t.id === i.tenantId)?.name ?? "Penghuni"
+        list.push({
+          id: `act-inv-${i.id}`,
+          title: `Sewa Kmr ${i.roomNo} Lunas (${rupiah(i.amount)})`,
+          sub: `${name} · ${i.method ?? "Transfer"}`,
+          time: i.paidOn === TODAY ? "Hari ini" : fmtShort(i.paidOn!),
+          tone: "emerald",
+        })
+      })
+    tickets.slice(0, 2).forEach((t) => {
+      list.push({
+        id: `act-tkt-${t.id}`,
+        title: `${t.status === "done" ? "Servis selesai" : "Tiket servis"}: ${t.job}`,
+        sub: `${t.room ? `Kmr ${t.room}` : "Area Umum"} · ${t.vendor}`,
+        time: t.createdAt === TODAY ? "Hari ini" : fmtShort(t.createdAt),
+        tone: t.status === "done" ? "emerald" : "amber",
+      })
+    })
+    expenses.slice(0, 2).forEach((e) => {
+      list.push({
+        id: `act-exp-${e.id}`,
+        title: `Kas keluar: ${e.desc}`,
+        sub: `${e.category} · -${rupiah(e.amount)}`,
+        time: e.date === TODAY ? "Hari ini" : fmtShort(e.date),
+        tone: "rose",
+      })
+    })
+    tasks
+      .filter((t) => t.done)
+      .slice(0, 1)
+      .forEach((t) => {
+        list.push({
+          id: `act-task-${t.id}`,
+          title: `Checklist staf: ${t.label}`,
+          sub: t.area,
+          time: t.at || "Hari ini",
+          tone: "brown",
+        })
+      })
+    return list.slice(0, 6)
+  }, [invoices, tickets, expenses, tasks, db.tenants])
 
-  const navigate = useCallback((p: Page, tab?: FinanceTab) => {
-    setPage(p)
-    if (tab) setFinanceTab(tab)
-    setDrawerNo(null)
-    window.scrollTo({ top: 0 })
-  }, [])
+  const isStaff = userRole === "staff"
   const isLiveDb = Boolean(supabase && currentUser && activePropertyUuid)
+
+  const navigate = useCallback(
+    (p: Page, tab?: FinanceTab) => {
+      if (isStaff && OWNER_ONLY_PAGES.includes(p)) {
+        notify("Akses khusus Owner/Manajer (dilindungi Row-Level Security)")
+        return
+      }
+      setPage(p)
+      if (tab) setFinanceTab(tab)
+      setDrawerNo(null)
+      window.scrollTo({ top: 0 })
+    },
+    [isStaff, notify],
+  )
+
   const resetDemo = useCallback(() => {
     setDb(createSeed())
     setNextGenerated({})
+    wa.reset()
     notify("Data demo berhasil direset ke kondisi awal")
-  }, [notify])
+  }, [notify, wa])
 
   const switchProperty = (id: PropId) => {
     setPropId(id)
@@ -642,6 +1132,33 @@ function useStoreValue() {
   const openDrawer = useCallback((no: number | null) => setDrawerNo(no), [])
   const openCheckout = useCallback((no: number | null) => setCheckoutNo(no), [])
   const openModal = useCallback((m: Modal) => setModal(m), [])
+
+  // ---------- Storage Upload Helper ----------
+  const uploadEvidence = async (
+    bucket: "tenant-documents" | "damage-evidence",
+    file: File,
+  ): Promise<string | null> => {
+    if (supabase && activePropertyUuid) {
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "_")
+      const path = `${activePropertyUuid}/${Date.now()}-${safeName}`
+      const { error: upErr } = await supabase.storage
+        .from(bucket)
+        .upload(path, file, { upsert: true })
+      if (!upErr) {
+        const { data: signed } = await supabase.storage
+          .from(bucket)
+          .createSignedUrl(path, 60 * 60 * 24 * 7)
+        if (signed?.signedUrl) return signed.signedUrl
+        return path
+      }
+    }
+    return new Promise((resolve) => {
+      const reader = new FileReader()
+      reader.onload = () => resolve(String(reader.result))
+      reader.onerror = () => resolve(null)
+      reader.readAsDataURL(file)
+    })
+  }
 
   // ---------- helpers ----------
   const tenantName = (id: string) =>
@@ -668,8 +1185,83 @@ function useStoreValue() {
     }))
   const receiptRuleOn = () =>
     wa.rules.find((r) => r.id === "receipt")?.on ?? false
-  const pushWa = (roomNo: number | null, name: string, tpl: string) =>
-    wa.push([{ propId, time: nowTime(), room: roomNo, name, tpl }])
+
+  const logWaOutbox = useCallback(
+    (
+      entries: {
+        room: number | null
+        name: string
+        phone?: string
+        tpl: string
+        body?: string
+      }[],
+    ) => {
+      if (entries.length === 0) return
+      wa.push(
+        entries.map((e) => ({
+          propId,
+          time: nowTime(),
+          room: e.room,
+          name: e.name,
+          tpl: e.tpl,
+        })),
+      )
+      if (supabase && activePropertyUuid) {
+        const propUuid = activePropertyUuid
+        void supabase
+          .from("wa_outbox")
+          .insert(
+            entries.map((e) => ({
+              property_id: propUuid,
+              room_no: e.room,
+              recipient_name: e.name,
+              recipient_phone: e.phone || "0812-0000-0000",
+              template_used: e.tpl,
+              message_body:
+                e.body || `[${e.tpl}] Pesan terkirim ke ${e.name}`,
+              status: "delivered",
+            })),
+          )
+          .then(({ error }) => {
+            reportWriteErr("wa_outbox", error)
+          })
+      }
+    },
+    [activePropertyUuid, propId, reportWriteErr, wa],
+  )
+
+  const pushWa = (
+    roomNo: number | null,
+    name: string,
+    tpl: string,
+    phone?: string,
+  ) => logWaOutbox([{ room: roomNo, name, phone, tpl }])
+
+  const saveWaRule = (id: RuleId, patch: Partial<Rule>) => {
+    const existing = wa.rules.find((r) => r.id === id)
+    if (!existing) return
+    const next = { ...existing, ...patch }
+    wa.setRules((rs) => rs.map((r) => (r.id === id ? next : r)))
+    if (supabase && activePropertyUuid) {
+      void supabase
+        .from("wa_rules")
+        .upsert(
+          {
+            property_id: activePropertyUuid,
+            id: next.id,
+            rule_name: next.name,
+            scheduled_time: next.time,
+            is_active: next.on,
+            template_tag: next.tag,
+            template_body: next.template,
+          },
+          { onConflict: "property_id,id" },
+        )
+        .then(({ error }) => {
+          reportWriteErr("wa_rules", error)
+        })
+    }
+  }
 
   // ---------- payments ----------
   const approvePayment = (roomNo: number) => {
@@ -682,11 +1274,13 @@ function useStoreValue() {
       overdueDays: undefined,
     })
     const on = receiptRuleOn()
+    const tObj = db.tenants.find((t) => t.id === inv.tenantId)
     if (on)
       pushWa(
         roomNo,
         shortName(tenantName(inv.tenantId)),
         "Kuitansi Lunas Digital",
+        tObj?.phone,
       )
     notify(
       `Pembayaran Kmr ${roomNo} disetujui · ${
@@ -704,6 +1298,9 @@ function useStoreValue() {
           payment_method: "Transfer BCA",
         })
         .eq("id", inv.id)
+        .then(({ error }) => {
+          reportWriteErr("approvePayment", error)
+        })
     }
   }
   const rejectPayment = (roomNo: number) => {
@@ -714,10 +1311,12 @@ function useStoreValue() {
       overdueDays: 1,
       proof: undefined,
     })
+    const tObj = db.tenants.find((t) => t.id === inv.tenantId)
     pushWa(
       roomNo,
       shortName(tenantName(inv.tenantId)),
       "Minta Kirim Ulang Bukti",
+      tObj?.phone,
     )
     notify(
       `Bukti transfer Kmr ${roomNo} ditolak · permintaan kirim ulang dikirim via WA`,
@@ -725,8 +1324,11 @@ function useStoreValue() {
     if (supabase && activePropertyUuid) {
       void supabase
         .from("invoices")
-        .update({ status: "overdue" })
+        .update({ status: "overdue", overdue_days: 1 })
         .eq("id", inv.id)
+        .then(({ error }) => {
+          reportWriteErr("rejectPayment", error)
+        })
     }
   }
   const recordPayment = (p: {
@@ -745,11 +1347,13 @@ function useStoreValue() {
       amount: p.amount,
       overdueDays: undefined,
     })
+    const tObj = db.tenants.find((t) => t.id === inv.tenantId)
     if (p.sendWa)
       pushWa(
         p.roomNo,
         shortName(tenantName(inv.tenantId)),
         "Kuitansi Lunas Digital",
+        tObj?.phone,
       )
     notify(`Pembayaran Kmr ${p.roomNo} dicatat (${p.method}) · status Lunas`)
     if (supabase && activePropertyUuid) {
@@ -762,20 +1366,25 @@ function useStoreValue() {
           amount: p.amount,
         })
         .eq("id", inv.id)
+        .then(({ error }) => {
+          reportWriteErr("recordPayment", error)
+        })
     }
     return inv.id
   }
   const sendReminder = (roomNos: number[], tpl = "Template Tunggakan") => {
     const list = rooms.filter((r) => roomNos.includes(r.no) && r.tenant)
     if (!list.length) return
-    wa.push(
-      list.map((r) => ({
-        propId,
-        time: nowTime(),
-        room: r.no,
-        name: shortName(r.tenant),
-        tpl,
-      })),
+    logWaOutbox(
+      list.map((r) => {
+        const tObj = tenants.find((x) => x.id === r.tenantId)
+        return {
+          room: r.no,
+          name: shortName(r.tenant),
+          phone: tObj?.phone,
+          tpl,
+        }
+      }),
     )
     notify(
       list.length === 1
@@ -789,7 +1398,9 @@ function useStoreValue() {
     const tempId = `${propId}-t${f.roomNo}-${Date.now()}`
     const tempDepId = `dep-${tempId}`
     const invId = `INV/2612/${f.roomNo}-${String(Date.now()).slice(-4)}`
-    const room = (db.rooms[propId] ?? []).find((r) => r.no === f.roomNo) || { price: 1500000 }
+    const room = (db.rooms[propId] ?? []).find((r) => r.no === f.roomNo) || {
+      price: 1500000,
+    }
     const dueDay = Math.min(28, Number(f.start.slice(8, 10)))
     const tenant: Tenant = {
       id: tempId,
@@ -835,7 +1446,7 @@ function useStoreValue() {
         },
       ],
     }))
-    pushWa(f.roomNo, shortName(f.name), "Selamat Datang & Kontrak Digital")
+    pushWa(f.roomNo, shortName(f.name), "Selamat Datang & Kontrak Digital", f.phone)
     notify(
       `${f.name} check-in ke Kamar ${f.roomNo} · deposit & sewa bulan pertama tercatat`,
     )
@@ -845,14 +1456,15 @@ function useStoreValue() {
       const propUuid = activePropertyUuid
       void (async () => {
         try {
-          const { data: roomRow } = await client
+          const { data: roomRow, error: roomErr } = await client
             .from("rooms")
             .select("id")
             .eq("property_id", propUuid)
             .eq("room_no", f.roomNo)
             .single()
+          if (reportWriteErr("checkIn.room", roomErr)) return
 
-          const { data: tenantRow } = await client
+          const { data: tenantRow, error: tErr } = await client
             .from("tenants")
             .insert({
               property_id: propUuid,
@@ -867,68 +1479,76 @@ function useStoreValue() {
             })
             .select("id")
             .single()
+          if (reportWriteErr("checkIn.tenant", tErr) || !tenantRow) return
 
-          if (tenantRow) {
-            if (f.emergency.name && f.emergency.phone) {
-              await client.from("emergency_contacts").insert({
+          if (f.emergency.name && f.emergency.phone) {
+            const { error: ecErr } = await client
+              .from("emergency_contacts")
+              .insert({
                 tenant_id: tenantRow.id,
                 name: f.emergency.name,
                 relation: f.emergency.rel,
                 phone: f.emergency.phone,
               })
-            }
-            const { data: depRow } = await client
-              .from("deposits")
-              .insert({
-                property_id: propUuid,
-                room_id: roomRow?.id ?? null,
-                tenant_id: tenantRow.id,
-                amount: f.deposit,
-                received_date: f.start,
-                status: "locked",
-              })
-              .select("id")
-              .single()
-            await client.from("invoices").insert({
-              id: invId,
+            reportWriteErr("checkIn.emergency", ecErr)
+          }
+
+          const { data: depRow, error: depErr } = await client
+            .from("deposits")
+            .insert({
               property_id: propUuid,
               room_id: roomRow?.id ?? null,
               tenant_id: tenantRow.id,
-              period: PERIOD,
-              due_date: f.start,
-              amount: room.price,
-              status: "paid",
-              paid_on: TODAY,
-              payment_method: f.method,
+              amount: f.deposit,
+              received_date: f.start,
+              status: "locked",
             })
-            if (roomRow?.id) {
-              await client
-                .from("rooms")
-                .update({ current_status: "paid" })
-                .eq("id", roomRow.id)
-            }
-            // Reconcile temporary local IDs with authoritative Supabase UUIDs
-            setDb((d) => ({
-              ...d,
-              tenants: d.tenants.map((t) =>
-                t.id === tempId ? { ...t, id: tenantRow.id } : t,
-              ),
-              deposits: d.deposits.map((dep) =>
-                dep.id === tempDepId
-                  ? {
-                      ...dep,
-                      id: depRow?.id ?? dep.id,
-                      tenantId: tenantRow.id,
-                    }
-                  : dep,
-              ),
-              invoices: d.invoices.map((inv) =>
-                inv.id === invId ? { ...inv, tenantId: tenantRow.id } : inv,
-              ),
-            }))
+            .select("id")
+            .single()
+          reportWriteErr("checkIn.deposit", depErr)
+
+          const { error: invErr } = await client.from("invoices").insert({
+            id: invId,
+            property_id: propUuid,
+            room_id: roomRow?.id ?? null,
+            tenant_id: tenantRow.id,
+            period: PERIOD,
+            due_date: f.start,
+            amount: room.price,
+            status: "paid",
+            paid_on: TODAY,
+            payment_method: f.method,
+          })
+          reportWriteErr("checkIn.invoice", invErr)
+
+          if (roomRow?.id) {
+            const { error: rmUpdErr } = await client
+              .from("rooms")
+              .update({ current_status: "paid" })
+              .eq("id", roomRow.id)
+            reportWriteErr("checkIn.roomStatus", rmUpdErr)
           }
+
+          setDb((d) => ({
+            ...d,
+            tenants: d.tenants.map((t) =>
+              t.id === tempId ? { ...t, id: tenantRow.id } : t,
+            ),
+            deposits: d.deposits.map((dep) =>
+              dep.id === tempDepId
+                ? {
+                    ...dep,
+                    id: depRow?.id ?? dep.id,
+                    tenantId: tenantRow.id,
+                  }
+                : dep,
+            ),
+            invoices: d.invoices.map((inv) =>
+              inv.id === invId ? { ...inv, tenantId: tenantRow.id } : inv,
+            ),
+          }))
         } catch {
-          // Retain local state
+          notify("Gagal menyinkronkan Check-In ke Supabase")
         }
       })()
     }
@@ -953,7 +1573,8 @@ function useStoreValue() {
           if (p.phone !== undefined) patch.phone = p.phone
           if (p.ktp !== undefined) patch.ktp_url = p.ktp || null
           if (Object.keys(patch).length > 0) {
-            await client.from("tenants").update(patch).eq("id", id)
+            const { error } = await client.from("tenants").update(patch).eq("id", id)
+            reportWriteErr("updateTenant", error)
           }
           if (p.emergency) {
             const { data: existing } = await client
@@ -962,7 +1583,7 @@ function useStoreValue() {
               .eq("tenant_id", id)
               .limit(1)
             if (existing && existing.length > 0) {
-              await client
+              const { error } = await client
                 .from("emergency_contacts")
                 .update({
                   name: p.emergency.name,
@@ -970,17 +1591,19 @@ function useStoreValue() {
                   phone: p.emergency.phone,
                 })
                 .eq("id", existing[0].id)
+              reportWriteErr("updateTenant.emergency", error)
             } else if (p.emergency.name && p.emergency.phone) {
-              await client.from("emergency_contacts").insert({
+              const { error } = await client.from("emergency_contacts").insert({
                 tenant_id: id,
                 name: p.emergency.name,
                 relation: p.emergency.rel,
                 phone: p.emergency.phone,
               })
+              reportWriteErr("updateTenant.emergencyInsert", error)
             }
           }
         } catch {
-          // Retain local state
+          notify("Gagal menyimpan perubahan data penghuni ke Supabase")
         }
       })()
     }
@@ -988,7 +1611,7 @@ function useStoreValue() {
   const checkout = (
     roomNo: number,
     c: {
-      deductions: { name: string; amount: number }[]
+      deductions: { name: string; amount: number; photoUrl?: string }[]
       bank: string
       account: string
     },
@@ -1020,7 +1643,10 @@ function useStoreValue() {
           ? {
               ...x,
               status: "refunded",
-              deductions: c.deductions,
+              deductions: c.deductions.map((ded) => ({
+                name: ded.name,
+                amount: ded.amount,
+              })),
               refund: Math.max(0, x.amount - total),
               refundBank: refundBankInfo,
               refundDate: TODAY,
@@ -1030,14 +1656,14 @@ function useStoreValue() {
     }))
     setDrawerNo(null)
     setCheckoutNo(null)
-    pushWa(roomNo, shortName(t.name), "Berita Acara Checkout")
+    pushWa(roomNo, shortName(t.name), "Berita Acara Checkout", t.phone)
 
     if (supabase && activePropertyUuid) {
       const client = supabase
       const propUuid = activePropertyUuid
       void (async () => {
         try {
-          await client
+          const { error: tErr } = await client
             .from("tenants")
             .update({
               is_active: false,
@@ -1045,21 +1671,24 @@ function useStoreValue() {
               end_date: TODAY,
             })
             .eq("id", t.id)
+          reportWriteErr("checkout.tenant", tErr)
 
-          await client
+          const { error: rErr } = await client
             .from("rooms")
             .update({ current_status: "vacant" })
             .eq("property_id", propUuid)
             .eq("room_no", roomNo)
+          reportWriteErr("checkout.room", rErr)
 
-          await client
+          const { error: iErr } = await client
             .from("invoices")
             .update({ status: "void" })
             .eq("tenant_id", t.id)
             .in("status", ["overdue", "verify"])
+          reportWriteErr("checkout.invoice", iErr)
 
           if (dep?.id) {
-            await client
+            const { error: dErr } = await client
               .from("deposits")
               .update({
                 status: "refunded",
@@ -1068,19 +1697,24 @@ function useStoreValue() {
                 refund_date: TODAY,
               })
               .eq("id", dep.id)
+            reportWriteErr("checkout.deposit", dErr)
 
             if (c.deductions.length > 0) {
-              await client.from("deposit_deductions").insert(
-                c.deductions.map((ded) => ({
-                  deposit_id: dep.id,
-                  item_name: ded.name,
-                  amount: ded.amount,
-                })),
-              )
+              const { error: dedErr } = await client
+                .from("deposit_deductions")
+                .insert(
+                  c.deductions.map((ded) => ({
+                    deposit_id: dep.id,
+                    item_name: ded.name,
+                    amount: ded.amount,
+                    evidence_photo_url: ded.photoUrl || null,
+                  })),
+                )
+              reportWriteErr("checkout.deductions", dedErr)
             }
           }
         } catch {
-          // Retain local state
+          notify("Gagal menyinkronkan proses Check-Out ke Supabase")
         }
       })()
     }
@@ -1097,7 +1731,13 @@ function useStoreValue() {
         : "Status deposit dikembalikan ke Terkunci Aman",
     )
     if (supabase && activePropertyUuid) {
-      void supabase.from("deposits").update({ status }).eq("id", id)
+      void supabase
+        .from("deposits")
+        .update({ status })
+        .eq("id", id)
+        .then(({ error }) => {
+          reportWriteErr("setDepositStatus", error)
+        })
     }
   }
 
@@ -1126,6 +1766,9 @@ function useStoreValue() {
         .update({ price })
         .eq("property_id", activePropertyUuid)
         .eq("room_no", no)
+        .then(({ error }) => {
+          reportWriteErr("setRoomPrice", error)
+        })
     }
   }
   const moveRoom = (from: number, to: number) => {
@@ -1153,21 +1796,24 @@ function useStoreValue() {
       const propUuid = activePropertyUuid
       void (async () => {
         try {
-          const { data: roomRows } = await client
+          const { data: roomRows, error: qErr } = await client
             .from("rooms")
             .select("id, room_no")
             .eq("property_id", propUuid)
             .in("room_no", [from, to])
+          if (reportWriteErr("moveRoom.lookup", qErr)) return
           const fromRow = roomRows?.find((r) => r.room_no === from)
           const toRow = roomRows?.find((r) => r.room_no === to)
           if (!toRow) return
           const nextStatus =
             inv?.status && inv.status !== "void" ? inv.status : "paid"
 
-          await client
+          const { error: tErr } = await client
             .from("tenants")
             .update({ current_room_id: toRow.id })
             .eq("id", t.id)
+          reportWriteErr("moveRoom.tenant", tErr)
+
           if (fromRow) {
             await client
               .from("rooms")
@@ -1190,7 +1836,7 @@ function useStoreValue() {
             .eq("tenant_id", t.id)
             .neq("status", "refunded")
         } catch {
-          // Retain local state
+          notify("Gagal memindahkan kamar di Supabase")
         }
       })()
     }
@@ -1217,7 +1863,8 @@ function useStoreValue() {
         })
         .select("id")
         .single()
-        .then(({ data }) => {
+        .then(({ data, error }) => {
+          if (reportWriteErr("addExpense", error)) return
           if (data?.id) {
             setDb((d) => ({
               ...d,
@@ -1233,7 +1880,13 @@ function useStoreValue() {
     setDb((d) => ({ ...d, expenses: d.expenses.filter((e) => e.id !== id) }))
     notify("Entri pengeluaran dihapus")
     if (supabase && activePropertyUuid) {
-      void supabase.from("expenses").delete().eq("id", id)
+      void supabase
+        .from("expenses")
+        .delete()
+        .eq("id", id)
+        .then(({ error }) => {
+          reportWriteErr("removeExpense", error)
+        })
     }
   }
 
@@ -1256,7 +1909,8 @@ function useStoreValue() {
         },
       ],
     }))
-    if (sendWa) pushWa(t.room, t.vendor, "Tiket Servis Vendor")
+    const vendorObj = vendorsList.find((v) => v.name === t.vendor)
+    if (sendWa) pushWa(t.room, t.vendor, "Tiket Servis Vendor", vendorObj?.phone)
     notify(
       `Tiket ${t.category}${
         t.room ? ` Kamar ${t.room}` : " Area Umum"
@@ -1279,7 +1933,7 @@ function useStoreValue() {
               .single()
             roomId = rRow?.id ?? null
           }
-          await client.from("service_tickets").insert({
+          const { error } = await client.from("service_tickets").insert({
             id: tktId,
             property_id: propUuid,
             room_id: roomId,
@@ -1291,8 +1945,9 @@ function useStoreValue() {
             notes: t.note,
             status: "open",
           })
+          reportWriteErr("createTicket", error)
         } catch {
-          // Retain local state
+          notify("Gagal menyimpan tiket servis ke Supabase")
         }
       })()
     }
@@ -1339,6 +1994,9 @@ function useStoreValue() {
         .from("service_tickets")
         .update({ status: "done" })
         .eq("id", id)
+        .then(({ error }) => {
+          reportWriteErr("completeTicket", error)
+        })
     }
   }
 
@@ -1352,19 +2010,24 @@ function useStoreValue() {
       ts.map((t) => (t.id === id ? { ...t, done: nextDone, at: nextAt } : t)),
     )
     if (supabase && activePropertyUuid) {
-      void supabase.from("staff_daily_tasks").upsert(
-        {
-          property_id: activePropertyUuid,
-          task_date: TODAY,
-          task_key: id,
-          task_label: current.label,
-          area_schedule: current.area,
-          is_done: nextDone,
-          completed_at_time: nextAt || null,
-          completed_by: currentUser?.id ?? null,
-        },
-        { onConflict: "property_id,task_date,task_key" },
-      )
+      void supabase
+        .from("staff_daily_tasks")
+        .upsert(
+          {
+            property_id: activePropertyUuid,
+            task_date: TODAY,
+            task_key: id,
+            task_label: current.label,
+            area_schedule: current.area,
+            is_done: nextDone,
+            completed_at_time: nextAt || null,
+            completed_by: currentUser?.id ?? null,
+          },
+          { onConflict: "property_id,task_date,task_key" },
+        )
+        .then(({ error }) => {
+          reportWriteErr("toggleTask", error)
+        })
     }
   }
   const generateNext = () => {
@@ -1412,35 +2075,45 @@ function useStoreValue() {
             })
             .filter((x): x is NonNullable<typeof x> => Boolean(x))
           if (rows.length > 0) {
-            await client
+            const { error } = await client
               .from("invoices")
               .upsert(rows, { onConflict: "id", ignoreDuplicates: true })
+            reportWriteErr("generateNext", error)
           }
         } catch {
-          // Retain local notification
+          notify("Gagal membuat tagihan periode berikutnya di Supabase")
         }
       })()
     }
   }
 
   const propertySummaries = useMemo(() => {
-    const list = propertiesList.length > 0
-      ? propertiesList.map((p) => ({
-          id: p.slug as PropId,
-          name: p.name,
-          area: (p as { area?: string }).area || "Surabaya",
-        }))
-      : PROPERTIES
+    const list =
+      propertiesList.length > 0
+        ? propertiesList.map((p) => ({
+            id: p.slug as PropId,
+            name: p.name,
+            area: p.area || "Surabaya",
+          }))
+        : PROPERTIES
 
-    return list.map((p) => ({
-      ...p,
-      rooms: (db.rooms[p.id] ?? []).length,
-      overdue: db.invoices.filter(
-        (i) =>
-          i.propId === p.id && i.period === PERIOD && i.status === "overdue",
-      ).length,
-    }))
-  }, [db, propertiesList])
+    return list.map((p) => {
+      const localRooms = (db.rooms[p.id] ?? []).length
+      const localOverdue = db.invoices.filter(
+        (i) => i.propId === p.id && i.period === PERIOD && i.status === "overdue",
+      ).length
+      const remote = remoteSummaries[p.id]
+      const isActive = p.id === propId
+      return {
+        ...p,
+        rooms: isLiveDb && !isActive && remote ? remote.rooms : localRooms || remote?.rooms || 0,
+        overdue:
+          isLiveDb && !isActive && remote
+            ? remote.overdue
+            : localOverdue,
+      }
+    })
+  }, [db, propertiesList, remoteSummaries, isLiveDb, propId])
 
   return {
     db,
@@ -1455,6 +2128,8 @@ function useStoreValue() {
     expenses,
     units,
     tickets,
+    vendorsList,
+    activities,
     stats,
     page,
     navigate,
@@ -1469,6 +2144,8 @@ function useStoreValue() {
     toast,
     notify,
     wa,
+    saveWaRule,
+    logWaOutbox,
     tasks,
     toggleTask,
     nextGenerated: !!nextGenerated[propId],
@@ -1491,11 +2168,17 @@ function useStoreValue() {
     setSidebarOpen,
     userRole,
     setUserRole,
+    isStaff,
     currentUser,
     userProfile,
     activePropertyUuid,
     propertiesList,
     isAuthLoading,
+    isDataLoading,
+    dbError,
+    lastSyncedAt,
+    triggerRefresh,
+    uploadEvidence,
     isLiveDb,
     resetDemo,
     signOut,

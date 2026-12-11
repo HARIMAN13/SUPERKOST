@@ -80,7 +80,7 @@ export default function DepositsPage() {
         }
       />
 
-      <div className="grid grid-cols-[1.4fr_1fr_1fr_1fr] gap-4">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-[1.4fr_1fr_1fr_1fr] gap-4">
         <div className="flex items-center gap-4 rounded-xl border border-[#E2D3C1] bg-[#F6EFE6] p-4">
           <span className="flex size-12 items-center justify-center rounded-xl bg-white text-[#5C432C] ring-1 ring-[#E2D3C1]">
             <Vault className="size-6" strokeWidth={1.8} />
@@ -148,7 +148,7 @@ export default function DepositsPage() {
       </div>
 
       <section className="overflow-hidden rounded-xl border border-[#E6E2D8] bg-white">
-        <div className="flex items-center justify-between border-b border-[#E6E2D8] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-2.5 border-b border-[#E6E2D8] px-4 py-3">
           <Tabs
             value={tab}
             onChange={setTab}
@@ -179,8 +179,8 @@ export default function DepositsPage() {
             operasional
           </p>
         </div>
-        <div className="max-h-[calc(100vh-380px)] min-h-[340px] overflow-y-auto">
-          <table className="w-full text-[12.5px]">
+        <div className="max-h-[calc(100vh-380px)] min-h-[340px] overflow-auto">
+          <table className="w-full min-w-[680px] text-[12.5px]">
             <thead className="sticky top-0 z-10 bg-[#F3EFE8] border-b border-[#E6E2D8] text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-stone-600">
               <tr>
                 <th className="px-4 py-2.5">No. Kamar</th>

@@ -30,13 +30,15 @@ import {
   ShieldCheck,
 } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { rupiah, fmtDate, initials, PERIOD, type Room } from "@/lib/data"
+import { rupiah, fmtDate, initials, PERIOD, TODAY, acHealth, type Room } from "@/lib/data"
 import { useStore, type Store } from "@/store/store"
 import { waLink } from "@/lib/lib"
 
 interface Detail {
+  tenantId?: string
   phone: string
   start: string
+  rawStart: string
   dueDay: number
   emergency: { name: string; rel: string; phone: string }
   deposit: number
@@ -53,8 +55,10 @@ function getDetail(s: Store, r: Room): Detail {
   )
   const inv = s.invoices.find((x) => x.id === r.invoiceId)
   return {
+    tenantId: t?.id,
     phone: t?.phone ?? "-",
     start: t ? fmtDate(t.start) : "-",
+    rawStart: t?.start ?? TODAY,
     dueDay: t?.dueDay ?? 1,
     emergency: t?.emergency ?? { name: "-", rel: "-", phone: "-" },
     deposit: dep?.amount ?? 0,
@@ -149,10 +153,19 @@ export default function RoomDrawer({
                   <span className="font-semibold text-slate-300">•</span> Tipe{" "}
                   {r.type}
                 </h2>
-                <span className="inline-flex items-center gap-1 rounded-full bg-[#10B981]/10 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-inset ring-[#10B981]/25">
-                  <span className="size-1.5 rounded-full bg-[#10B981]" /> Terisi
-                  Aktif
-                </span>
+                {r.status === "overdue" ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#F43F5E]/10 px-2 py-0.5 text-[10.5px] font-semibold text-rose-700 ring-1 ring-inset ring-[#F43F5E]/25">
+                    <span className="size-1.5 rounded-full bg-[#F43F5E]" /> Menunggak H+{r.overdueDays || 1}
+                  </span>
+                ) : r.status === "verify" ? (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#F59E0B]/12 px-2 py-0.5 text-[10.5px] font-semibold text-amber-700 ring-1 ring-inset ring-[#F59E0B]/30">
+                    <span className="size-1.5 rounded-full bg-[#F59E0B]" /> Verifikasi Transfer
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-[#10B981]/10 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-inset ring-[#10B981]/25">
+                    <span className="size-1.5 rounded-full bg-[#10B981]" /> Terisi · Lunas
+                  </span>
+                )}
               </div>
               <p className="mt-1 text-[12.5px] text-slate-500">
                 {floorName} <span className="text-slate-300">•</span> Tarif
@@ -287,6 +300,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
 }
 
 function TenantCard({ r, d }: { r: Room; d: Detail }) {
+  const store = useStore()
   return (
     <section className="rounded-xl border border-[#E6E2D8] bg-white p-4">
       <div className="flex items-center gap-3.5">
@@ -353,14 +367,30 @@ function TenantCard({ r, d }: { r: Room; d: Detail }) {
         </div>
         <div>
           <SectionLabel>Identitas</SectionLabel>
-          <KtpThumb name={r.tenant ?? ""} src={d.ktp} />
+          <KtpThumb
+            name={r.tenant ?? ""}
+            src={d.ktp}
+            onUpload={
+              d.tenantId
+                ? () => store.openModal({ type: "checkIn", tenantId: d.tenantId })
+                : undefined
+            }
+          />
         </div>
       </div>
     </section>
   )
 }
 
-function KtpThumb({ name, src }: { name: string; src?: string }) {
+function KtpThumb({
+  name,
+  src,
+  onUpload,
+}: {
+  name: string
+  src?: string
+  onUpload?: () => void
+}) {
   if (src)
     return (
       <div className="w-[132px]">
@@ -381,33 +411,22 @@ function KtpThumb({ name, src }: { name: string; src?: string }) {
     )
   return (
     <div className="w-[132px]">
-      <div className="relative h-[60px] overflow-hidden rounded-lg border border-[#E2D3C1] bg-[#F3F0EA] p-1.5">
-        <div className="flex items-center justify-between">
-          <span className="text-[5.5px] font-bold uppercase tracking-wider text-[#5C432C]">
-            Republik Indonesia
-          </span>
-          <span className="h-1 w-5 rounded bg-stone-700/30" />
-        </div>
-        <div className="mt-1 flex gap-1.5">
-          <div className="flex-1 space-y-[3px] pt-0.5">
-            <div className="h-[3px] w-full rounded bg-stone-700/35" />
-            <p className="truncate text-[6px] font-semibold uppercase leading-none text-[#2B211A]">
-              {name}
-            </p>
-            <div className="h-[3px] w-4/5 rounded bg-stone-700/20" />
-            <div className="h-[3px] w-3/5 rounded bg-stone-700/20" />
-            <div className="h-[3px] w-2/3 rounded bg-stone-700/20" />
-          </div>
-          <div className="flex h-[34px] w-[26px] items-end justify-center overflow-hidden rounded-[3px] bg-[#E2D3C1]">
-            <div className="mb-[-6px] size-[18px] rounded-full bg-[#C5A572]" />
-          </div>
-        </div>
-        <span className="absolute -right-0 -top-0 flex size-4 items-center justify-center rounded-bl-md bg-[#10B981]">
-          <CheckCircle2 className="size-2.5 text-white" strokeWidth={3} />
-        </span>
+      <div className="relative flex h-[60px] flex-col items-center justify-center rounded-lg border border-dashed border-[#D6C7B2] bg-[#FAF8F5] p-1.5 text-center">
+        <p className="text-[9.5px] font-semibold text-stone-500">
+          Belum Ada Foto KTP
+        </p>
+        {onUpload && (
+          <button
+            type="button"
+            onClick={onUpload}
+            className="mt-1 rounded bg-[#5C432C] px-2 py-0.5 text-[9.5px] font-semibold text-white hover:bg-[#483422]"
+          >
+            + Unggah KTP
+          </button>
+        )}
       </div>
-      <p className="mt-1.5 flex items-center gap-1 text-[10.5px] font-semibold text-emerald-700">
-        <BadgeCheck className="size-3.5 text-[#10B981]" /> KTP Terverifikasi
+      <p className="mt-1.5 flex items-center gap-1 text-[10.5px] font-semibold text-amber-700">
+        <Clock className="size-3.5 text-amber-600" /> Belum Unggah KTP
       </p>
     </div>
   )
@@ -525,10 +544,10 @@ function Billing({
           />
           <div>
             <p className="text-[12.5px] font-semibold text-emerald-900">
-              Lunas hingga {r.paidUntil} 2026
+              Lunas hingga {r.paidUntil}
             </p>
             <p className="mt-0.5 text-[11px] text-emerald-700/80">
-              Pengingat otomatis H-3 akan dikirim via Cron Job 08:00 WIB
+              Pengingat otomatis H-3 dijadwalkan untuk siklus berikutnya
             </p>
           </div>
         </div>
@@ -538,28 +557,34 @@ function Billing({
 }
 
 function Inventory({ r }: { r: Room }) {
+  const store = useStore()
+  const acUnit = store.units.find((u) => u.room === r.no)
+  const acOverdue = acUnit ? acHealth(acUnit.last) === "overdue" : false
   const items = [
     {
       icon: AirVent,
-      name: "AC Split 1 PK · Panasonic",
+      name: acUnit
+        ? `AC Split ${acUnit.pk} · ${acUnit.brand}`
+        : "AC Split 1/2 PK",
       code: `INV-${r.no}-01`,
-      note:
-        r.no === 204 ? "Cuci terjadwal 15 Des 2026" : "Cuci terakhir Sep 2026",
-      st: r.no === 204 ? "warn" : "ok",
+      note: acUnit
+        ? `Servis terakhir ${fmtDate(acUnit.last)}`
+        : "Jadwal servis belum tercatat",
+      st: acOverdue ? "warn" : "ok",
     },
     {
       icon: BedDouble,
       name: "Kasur Spring Bed 120×200",
       code: `INV-${r.no}-02`,
-      note: "Diganti Jan 2026",
+      note: "Kondisi bersih & layak pakai",
       st: "ok",
     },
     {
       icon: Archive,
       name: "Lemari Pakaian 2 Pintu",
       code: `INV-${r.no}-03`,
-      note: "Engsel kanan longgar",
-      st: r.no % 3 === 0 ? "warn" : "ok",
+      note: "Kondisi baik",
+      st: "ok",
     },
     {
       icon: Lamp,
@@ -572,7 +597,7 @@ function Inventory({ r }: { r: Room }) {
       icon: ShowerHead,
       name: "Kamar Mandi Dalam + Water Heater",
       code: `INV-${r.no}-05`,
-      note: "Servis heater Mei 2026",
+      note: "Berfungsi normal",
       st: "ok",
     },
     {
@@ -597,7 +622,7 @@ function Inventory({ r }: { r: Room }) {
           {items.filter((i) => i.st !== "na").length} Aset Terdaftar
         </p>
         <p className="text-[11px] text-slate-500">
-          Dicek oleh penjaga · 01 Des 2026
+          {store.isLiveDb ? "Sinkron tabel ac_units Supabase" : "Dicek berkala oleh staf"}
         </p>
       </div>
       <ul className="divide-y divide-[#E6E2D8]">
@@ -642,6 +667,13 @@ function Inventory({ r }: { r: Room }) {
 }
 
 function History({ r, d }: { r: Room; d: Detail }) {
+  const startMonth = d.rawStart.slice(0, 7)
+  const candidates: [string, string, string, string][] = [
+    ["2026-11", "November 2026", "09 Nov 2026", d.bank],
+    ["2026-10", "Oktober 2026", "10 Okt 2026", "Tunai"],
+    ["2026-09", "September 2026", "13 Sep 2026", d.bank],
+    ["2026-08", "Agustus 2026", "08 Agu 2026", d.bank],
+  ]
   const rows = [
     {
       p: PERIOD,
@@ -654,10 +686,14 @@ function History({ r, d }: { r: Room; d: Detail }) {
       date: r.status === "paid" ? (d.paidOn ?? "—") : "—",
       via: r.status === "paid" ? (d.method ?? d.bank) : "—",
     },
-    { p: "November 2026", st: "paid", date: "09 Nov 2026", via: d.bank },
-    { p: "Oktober 2026", st: "paid", date: "10 Okt 2026", via: "Tunai" },
-    { p: "September 2026", st: "late", date: "13 Sep 2026", via: d.bank },
-    { p: "Agustus 2026", st: "paid", date: "08 Agu 2026", via: d.bank },
+    ...candidates
+      .filter(([ym]) => startMonth <= ym)
+      .map(([ym, label, paidDate, via]) => ({
+        p: label,
+        st: ym === "2026-09" ? "late" : "paid",
+        date: paidDate,
+        via,
+      })),
   ]
   const badge: Record<string, [string, string]> = {
     paid: ["Lunas", "bg-[#10B981]/10 text-emerald-700"],

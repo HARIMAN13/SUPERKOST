@@ -114,6 +114,13 @@ export default function DemoGuideModal({ onClose }: { onClose: () => void }) {
             </Btn>
           )}
           <Link
+            href="/connection-check"
+            onClick={onClose}
+            className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-emerald-200 bg-emerald-50 px-3 text-[12px] font-semibold text-emerald-800 hover:bg-emerald-100"
+          >
+            <ShieldCheck className="size-3.5" /> Cek Koneksi &amp; RLS
+          </Link>
+          <Link
             href="/login"
             onClick={onClose}
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2D3C1] bg-[#F6EFE6] px-3.5 text-[12.5px] font-semibold text-[#5C432C] hover:bg-[#ECE5D8]"
@@ -151,9 +158,35 @@ export default function DemoGuideModal({ onClose }: { onClose: () => void }) {
             </p>
             <p className="mt-0.5 text-[11.5px] leading-relaxed text-stone-600">
               {s.isLiveDb
-                ? "Seluruh perubahan (Check-In, Approve Bayar, Checkout Deposit, Pengeluaran, Tiket, Checklist) disimpan langsung ke database PostgreSQL Supabase dan tetap bertahan saat halaman di-refresh."
-                : "Anda dapat mencoba seluruh fitur secara bebas tanpa merusak data produksi (data kembali ke awal saat halaman di-refresh). Untuk menguji penyimpanan permanen ke database Supabase, masuk melalui halaman Login menggunakan akun demo di bawah."}
+                ? "Seluruh perubahan (Check-In, Approve Bayar, Checkout Deposit, Pengeluaran, Tiket, Checklist) disimpan langsung ke database PostgreSQL Supabase dengan isolasi Row-Level Security (RLS)."
+                : "Mode Sandbox berjalan 100% lokal di browser agar aman dicoba tanpa menyentuh database cloud. Untuk menguji penyimpanan permanen ke PostgreSQL Supabase, masuk melalui halaman Login."}
             </p>
+            <div className="mt-2.5 grid grid-cols-2 sm:grid-cols-4 gap-2 text-[11px]">
+              <div className="rounded-lg bg-white/80 px-2.5 py-1.5 ring-1 ring-stone-200/70">
+                <p className="text-stone-400">Status DB</p>
+                <p className="font-bold text-[#2B211A]">
+                  {s.isLiveDb ? "Live PostgreSQL" : "Sandbox Lokal"}
+                </p>
+              </div>
+              <div className="rounded-lg bg-white/80 px-2.5 py-1.5 ring-1 ring-stone-200/70">
+                <p className="text-stone-400">Role Aktif</p>
+                <p className="font-bold text-[#2B211A]">
+                  {s.isStaff ? "Staf Penjaga" : "Owner / Manajer"}
+                </p>
+              </div>
+              <div className="rounded-lg bg-white/80 px-2.5 py-1.5 ring-1 ring-stone-200/70">
+                <p className="text-stone-400">Properti RLS</p>
+                <p className="font-bold text-[#2B211A]">
+                  {s.propertySummaries.length} Properti
+                </p>
+              </div>
+              <div className="rounded-lg bg-white/80 px-2.5 py-1.5 ring-1 ring-stone-200/70">
+                <p className="text-stone-400">Sinkronisasi</p>
+                <p className="font-bold text-[#2B211A]">
+                  {s.lastSyncedAt ? `${s.lastSyncedAt} WIB` : "Lokal"}
+                </p>
+              </div>
+            </div>
           </div>
         </div>
 

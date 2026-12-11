@@ -13,7 +13,9 @@ import { terbilang } from "@/lib/lib"
 import { ModalShell, Btn } from "../ui"
 
 function Letterhead({ title, no }: { title: string; no: string }) {
-  const { property } = useStore()
+  const { property, userProfile } = useStore()
+  const ownerName = userProfile?.role === "owner" ? userProfile.full_name : "Muhamad Maulana Rizki"
+  const ownerPhone = userProfile?.phone || "0812-9988-7766"
   return (
     <>
       <div className="flex items-start justify-between border-b-2 border-[#5C432C] pb-3">
@@ -25,7 +27,7 @@ function Letterhead({ title, no }: { title: string; no: string }) {
             {property.name} · {property.area}
           </p>
           <p className="text-[11px] text-slate-500">
-            Pengelola: Muhamad Maulana Rizki · 0812-9988-7766
+            Pengelola: {ownerName} · {ownerPhone}
           </p>
         </div>
         <div className="text-right">
@@ -79,6 +81,8 @@ export default function DocumentModal({
   onClose: () => void
 }) {
   const s = useStore()
+  const managerName =
+    s.userProfile?.role === "owner" ? s.userProfile.full_name : "Muhamad Maulana Rizki"
   let title = ""
   let body: ReactNode = null
 
@@ -115,7 +119,7 @@ export default function DocumentModal({
             Terbilang: {terbilang(inv.amount)} rupiah
           </p>
         </div>
-        <Signatures left={t?.name ?? "-"} right="Muhamad Maulana Rizki" />
+        <Signatures left={t?.name ?? "-"} right={managerName} />
       </>
     ) : (
       <p>Kuitansi tidak ditemukan.</p>
@@ -179,10 +183,15 @@ export default function DocumentModal({
             </tr>
           </tbody>
         </table>
-        <p className="mt-2 text-[12px] text-slate-600">
-          Ditransfer ke: {dep.refundBank ?? "-"}
-        </p>
-        <Signatures left={dep.tenantName} right="Muhamad Maulana Rizki" />
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-2 text-[11px] text-emerald-900">
+          <span>
+            Ditransfer ke: <b>{dep.refundBank ?? "-"}</b>
+          </span>
+          <span className="rounded bg-white px-2 py-0.5 font-mono text-[10px] font-bold text-emerald-700 ring-1 ring-emerald-200">
+            TERVERIFIKASI DIGITAL · {dep.id.slice(0, 8).toUpperCase()}
+          </span>
+        </div>
+        <Signatures left={dep.tenantName} right={managerName} />
       </>
     ) : (
       <p>Data deposit tidak ditemukan.</p>

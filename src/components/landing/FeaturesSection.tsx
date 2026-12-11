@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import Link from "next/link";
 import {
   LayoutDashboard,
   DoorOpen,
@@ -18,6 +19,7 @@ export default function FeaturesSection() {
   const features = [
     {
       id: "cockpit",
+      page: "dashboard",
       icon: LayoutDashboard,
       title: "Master Cockpit",
       short: "Pusat Kendali Real-Time",
@@ -32,6 +34,7 @@ export default function FeaturesSection() {
     },
     {
       id: "denah",
+      page: "rooms",
       icon: DoorOpen,
       title: "Denah Kamar Visual",
       short: "Grid Interaktif Multi-Lantai",
@@ -46,10 +49,11 @@ export default function FeaturesSection() {
     },
     {
       id: "wa",
+      page: "whatsapp",
       icon: MessageSquareCode,
       title: "WhatsApp Auto-Billing",
       short: "Otomasi Penagihan Harian",
-      desc: "Terhubung langsung dengan WhatsApp Gateway resmi. Pengingat tagihan H-3, penagihan Hari-H, serta tanda terima kuitansi lunas terkirim otomatis setiap pukul 08:00 WIB.",
+      desc: "Terintegrasi arsitektur WhatsApp Gateway (siap hubung Fonnte API, berjalan dalam mode sandbox selama evaluasi). Pengingat H-3, Hari-H, dan kuitansi lunas terkirim otomatis pukul 08:00 WIB.",
       points: [
         "Editor templat pesan dengan variabel dinamis {nama}, {kamar}, {nominal}",
         "Log pengiriman real-time untuk memantau status pesan terkirim",
@@ -60,6 +64,7 @@ export default function FeaturesSection() {
     },
     {
       id: "deposit",
+      page: "deposits",
       icon: ShieldCheck,
       title: "Deposit Ledger",
       short: "Buku Besar Uang Jaminan",
@@ -74,6 +79,7 @@ export default function FeaturesSection() {
     },
     {
       id: "keuangan",
+      page: "finance",
       icon: TrendingUp,
       title: "Pembukuan & Laba Rugi",
       short: "Laporan Keuangan Otomatis",
@@ -88,6 +94,7 @@ export default function FeaturesSection() {
     },
     {
       id: "staf",
+      page: "staff",
       icon: Smartphone,
       title: "Mode Kasir Staf",
       short: "Antarmuka Khusus Penjaga Kos",
@@ -106,7 +113,7 @@ export default function FeaturesSection() {
   const Icon = current.icon;
 
   return (
-    <section id="fitur" className="py-24 bg-[#FAF8F5] border-b border-stone-200/80">
+    <section id="fitur" className="scroll-mt-24 py-24 bg-[#FAF8F5] border-b border-stone-200/80">
       <div className="mx-auto max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="text-center max-w-3xl mx-auto space-y-3">
           <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-[#5C432C]">
@@ -180,24 +187,32 @@ export default function FeaturesSection() {
               <div className="w-full rounded-xl bg-[#4D3825] border border-white/10 p-6 space-y-4">
                 <div className="flex items-center justify-between border-b border-white/10 pb-3">
                   <span className="text-xs font-semibold uppercase tracking-wider text-stone-400">
-                    Simulasi Interaktif
+                    Siap Uji Langsung
                   </span>
                   <span className="rounded-full border border-emerald-800/60 bg-emerald-950/60 px-2.5 py-0.5 text-[10px] font-semibold text-emerald-300">
-                    Siap Diuji
+                    BaaS &amp; Sandbox Ready
                   </span>
                 </div>
                 <p className="text-xs sm:text-[13px] text-stone-300 leading-relaxed">
-                  Modul <strong>{current.title}</strong> terintegrasi penuh dengan
-                  data simulasi properti 30 kamar dan dapat Anda jalankan langsung
-                  tanpa registrasi.
+                  Modul <strong>{current.title}</strong> terhubung langsung ke skema
+                  PostgreSQL Supabase saat login, atau dapat dicoba aman tanpa login
+                  melalui Mode Sandbox lokal.
                 </p>
-                <a
-                  href="/app"
-                  className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#FAF8F5] px-4 py-3 text-xs font-bold text-[#2B211A] hover:bg-stone-200 transition-colors"
-                >
-                  <span>Eksplorasi {current.title}</span>
-                  <ArrowUpRight className="size-3.5" />
-                </a>
+                <div className="space-y-2">
+                  <Link
+                    href={`/app?page=${current.page}`}
+                    className="w-full inline-flex items-center justify-center gap-2 rounded-lg bg-[#FAF8F5] px-4 py-3 text-xs font-bold text-[#2B211A] hover:bg-stone-200 transition-colors"
+                  >
+                    <span>Coba {current.title} (Sandbox)</span>
+                    <ArrowUpRight className="size-3.5" />
+                  </Link>
+                  <Link
+                    href="/login"
+                    className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-[#C5A572]/40 bg-[#C5A572]/15 px-4 py-2.5 text-[11.5px] font-semibold text-[#D8B884] hover:bg-[#C5A572]/25 transition-colors"
+                  >
+                    <span>Masuk Live Cloud (Simpan ke Supabase)</span>
+                  </Link>
+                </div>
               </div>
             </div>
           </div>

@@ -26,7 +26,7 @@ import {
   type Ticket,
 } from "@/lib/data"
 import { useStore } from "@/store/store"
-import { VENDORS, CATALOG } from "@/lib/vendors"
+import { VENDORS as DEFAULT_VENDORS, CATALOG } from "@/lib/vendors"
 import { waLink } from "@/lib/lib"
 import { ModalShell, Btn, PageHeader, Tabs } from "./ui"
 
@@ -98,7 +98,7 @@ export default function MaintenancePage() {
         }
       />
 
-      <div className="grid grid-cols-3 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
         <Stat
           icon={<AirVent className="size-4" />}
           label="Total Aset Pendingin"
@@ -175,7 +175,7 @@ export default function MaintenancePage() {
       )}
 
       <section className="rounded-xl border border-[#E6E2D8] bg-white">
-        <div className="flex items-center justify-between gap-4 border-b border-[#E6E2D8] px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E6E2D8] px-4 py-3">
           <div className="flex items-center gap-2">
             <CalendarCheck className="size-4 text-[#5C432C]" />
             <h2 className="font-display text-[14px] font-bold text-[#2B211A]">
@@ -205,7 +205,7 @@ export default function MaintenancePage() {
             ]}
           />
         </div>
-        <div className="grid grid-cols-6 gap-2 p-4">
+        <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-2 p-4">
           {shown.map(({ u, h }) => (
             <UnitCard
               key={u.room}
@@ -224,7 +224,7 @@ export default function MaintenancePage() {
             Tidak ada unit pada filter ini.
           </p>
         )}
-        <div className="flex items-center gap-4 border-t border-[#E6E2D8] px-4 py-2.5 text-[11px] text-slate-500">
+        <div className="flex flex-wrap items-center gap-3 sm:gap-4 border-t border-[#E6E2D8] px-4 py-2.5 text-[11px] text-slate-500">
           {[
             ["bg-[#F43F5E]", "Wajib Servis (≥ 5 bulan)"],
             ["bg-[#F59E0B]", "Jadwal Bulan Depan (4–5 bulan)"],
@@ -245,8 +245,8 @@ export default function MaintenancePage() {
             Direktori Teknisi & Toko Langganan Kost
           </h2>
         </div>
-        <div className="grid grid-cols-3 gap-4">
-          {VENDORS.map((v) => {
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          {(s.vendorsList.length > 0 ? s.vendorsList : DEFAULT_VENDORS).map((v) => {
             const Icon = v.icon
             const CIcon = v.contact.icon
             return (

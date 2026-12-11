@@ -26,9 +26,8 @@ import {
   type RuleId,
   type WhatsAppState,
 } from "@/lib/wa"
-import type { Room } from "@/lib/data"
-
-const NOW = "10:52"
+import { nowTime, TODAY, type Room } from "@/lib/data"
+import { useStore } from "@/store/store"
 
 const TAGS = [
   "nama_penghuni",
@@ -90,30 +89,42 @@ export default function WhatsAppPage({
   propertyName: string
   notify: (m: string) => void
 }) {
-  const { rules, setRules, outbox, used, push } = wa
+  const store = useStore()
+  const { rules, outbox, used } = wa
   const [active, setActive] = useState<RuleId>("h3")
-  const rule = rules.find((r) => r.id === active)!
+  const rule = rules.find((r) => r.id === active) ?? rules[0]
   const [draft, setDraft] = useState(rule.template)
   const taRef = useRef<HTMLTextAreaElement>(null)
   const [q, setQ] = useState("")
   const [broadcast, setBroadcast] = useState(false)
+  const currentClock = nowTime()
 
   useEffect(() => {
     const found = rules.find((r) => r.id === active)
     if (found) setDraft(found.template)
   }, [active, rules])
 
+  const todayDay = Number(TODAY.slice(8, 10))
   const overdue = rooms.filter((r) => r.status === "overdue").length
+  const h3Count = rooms.filter((r) => {
+    if (r.status === "vacant" || !r.tenantId) return false
+    const t = store.tenants.find((x) => x.id === r.tenantId)
+    return t ? t.dueDay > todayDay && t.dueDay <= todayDay + 3 : false
+  }).length
+  const h0Count = rooms.filter((r) => {
+    if (r.status === "vacant" || !r.tenantId) return false
+    const t = store.tenants.find((x) => x.id === r.tenantId)
+    return t ? t.dueDay === todayDay : false
+  }).length
   const occupied = rooms.filter((r) => r.status !== "vacant").length
   const targets: Record<RuleId, string> = {
-    h3: "6 Kamar",
-    h0: "2 Kamar",
+    h3: `${h3Count} Kamar`,
+    h0: `${h0Count} Kamar`,
     late: `${overdue} Kamar`,
     receipt: "Instan saat approval",
   }
 
-  const patchRule = (id: RuleId, p: Partial<Rule>) =>
-    setRules((rs) => rs.map((r) => (r.id === id ? { ...r, ...p } : r)))
+  const patchRule = (id: RuleId, p: Partial<Rule>) => store.saveWaRule(id, p)
 
   const insertTag = (tag: string) => {
     const ta = taRef.current
@@ -145,61 +156,55 @@ export default function WhatsAppPage({
 
   return (
     <div className="space-y-4">
-      <div className="flex items-end justify-between">
+      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-2">
         <div>
           <p className="text-[11.5px] font-medium text-slate-500">
             Mesin WhatsApp Gateway <span className="text-slate-300">/</span>{" "}
-            Otomasi & Outbox
+            Otomasi &amp; Outbox
           </p>
-          <h1 className="mt-0.5 font-display text-[21px] font-bold tracking-tight text-[#2B211A]">
-            Pusat Otomasi Notifikasi WhatsApp & Gateway
+          <h1 className="mt-0.5 font-display text-[19px] sm:text-[21px] font-bold tracking-tight text-[#2B211A]">
+            Pusat Otomasi Notifikasi WhatsApp &amp; Gateway
           </h1>
         </div>
         <p className="flex items-center gap-1.5 text-[11.5px] text-slate-500">
-          <Clock className="size-3.5" /> Server time {NOW} WIB · Cron berikutnya
+          <Clock className="size-3.5" /> Server time {currentClock} WIB · Cron berikutnya
           besok 08:00 WIB
         </p>
       </div>
 
       {/* Gateway status bar */}
-      <section className="flex items-center gap-5 rounded-xl border border-[#E6E2D8] bg-white px-4 py-3">
-        <span className="flex size-10 items-center justify-center rounded-lg bg-[#F6EFE6] text-[#5C432C] ring-1 ring-[#E2D3C1]">
+      <section className="flex flex-wrap items-center gap-4 sm:gap-5 rounded-xl border border-[#E6E2D8] bg-white px-4 py-3">
+        <span className="flex size-10 shrink-0 items-center justify-center rounded-lg bg-[#F6EFE6] text-[#5C432C] ring-1 ring-[#E2D3C1]">
           <MessageSquareText className="size-5" strokeWidth={1.9} />
         </span>
         <div className="min-w-0">
           <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-slate-900">
-            WhatsApp Gateway Connected
-            <span className="inline-flex items-center gap-1 rounded-full bg-[#10B981]/10 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-inset ring-[#10B981]/25">
-              <span className="relative flex size-1.5">
-                <span className="absolute inset-0 animate-ping rounded-full bg-[#10B981] opacity-70" />
-                <span className="relative size-1.5 rounded-full bg-[#10B981]" />
-              </span>
-              Online
-            </span>
-            <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
-              Mode Simulasi / Sandbox
+            WhatsApp Gateway (Fonnte API)
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-50 px-2.5 py-0.5 text-[10.5px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+              <span className="size-1.5 rounded-full bg-amber-500" />
+              Mode Simulasi / Sandbox (Fonnte Ready)
             </span>
           </p>
           <p className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-slate-500">
-            <Server className="size-3.5 text-[#5C432C]" /> Fonnte API{" "}
-            <span className="text-slate-300">•</span> Node ID: SBY-01 (Simulasi Uji Coba)
+            <Server className="size-3.5 text-[#5C432C]" /> Log outbox{" "}
+            {store.isLiveDb ? "tersimpan ke Supabase (wa_outbox)" : "berjalan di sandbox lokal"}
           </p>
         </div>
         <span className="hidden lg:block h-9 w-px bg-[#E2E8F0]" />
         <div className="min-w-0">
           <p className="text-[11px] font-medium text-slate-500">Status Nomor</p>
-          <p className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-semibold text-slate-900 whitespace-nowrap">
+          <p className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-semibold text-slate-900">
             <span className="tabular-nums">0812-9988-7766</span>
-            <span className="font-normal text-slate-500">
-              (Superkost Official Bot ·
+            <span className="inline-flex items-center gap-1 font-normal text-slate-500">
+              (Superkost Official Bot ·{" "}
+              <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-700">
+                <ShieldCheck className="size-3.5" /> Verified
+              </span>
+              )
             </span>
-            <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-700">
-              <ShieldCheck className="size-3.5" /> Verified
-            </span>
-            <span className="-ml-1 font-normal text-slate-500">)</span>
           </p>
         </div>
-        <div className="ml-auto w-[280px]">
+        <div className="w-full sm:w-[260px] lg:ml-auto">
           <div className="flex items-baseline justify-between">
             <p className="text-[11px] font-medium text-slate-500">
               Kuota Pesan Bulan Ini
@@ -229,7 +234,7 @@ export default function WhatsAppPage({
         </div>
       </section>
 
-      <div className="grid h-[calc(100vh-292px)] min-h-[560px] grid-cols-[minmax(0,40fr)_minmax(0,60fr)] gap-4">
+      <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,40fr)_minmax(0,60fr)] gap-4 lg:h-[calc(100vh-292px)] lg:min-h-[560px]">
         {/* LEFT: rules + editor */}
         <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-[#E6E2D8] bg-white">
           <div className="flex items-center justify-between border-b border-[#E6E2D8] px-4 py-3">
@@ -372,7 +377,7 @@ export default function WhatsAppPage({
                 <div className="ml-auto max-w-[92%] rounded-lg rounded-tr-sm bg-[#D9FDD3] px-2.5 py-1.5 text-[11.5px] leading-snug text-slate-800 shadow-sm">
                   {render(draft)}
                   <span className="mt-0.5 flex items-center justify-end gap-0.5 text-[9.5px] text-slate-500">
-                    {rule.time ?? NOW}{" "}
+                    {rule.time ?? currentClock}{" "}
                     <CheckCheck className="size-3 text-[#10B981]" />
                   </span>
                 </div>
@@ -403,23 +408,24 @@ export default function WhatsAppPage({
 
         {/* RIGHT: outbox */}
         <section className="flex min-h-0 flex-col overflow-hidden rounded-xl border border-[#E6E2D8] bg-white">
-          <div className="flex items-center gap-3 border-b border-[#E6E2D8] px-4 py-3">
+          <div className="flex flex-wrap items-center gap-3 border-b border-[#E6E2D8] px-4 py-3">
             <h2 className="font-display text-[13.5px] font-bold text-[#2B211A]">
-              Antrean Pesan Terkirim Hari Ini (Real-Time Outbox)
+              Antrean Pesan Terkirim Hari Ini (Outbox)
             </h2>
             <span className="flex items-center gap-1 rounded-full bg-[#10B981]/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-              <Radio className="size-3" /> Live
+              <Radio className="size-3" /> {store.isLiveDb ? "Live DB" : "Sandbox"}
             </span>
             <button
               onClick={() => setBroadcast(true)}
               className="ml-auto flex h-9 items-center gap-1.5 rounded-lg bg-[#F59E0B] px-3 text-[12px] font-semibold text-[#2B211A] hover:bg-[#D97706] hover:text-white"
             >
-              <Megaphone className="size-4" strokeWidth={2} /> Broadcast
-              Pengumuman Massal (Semua Penghuni)
+              <Megaphone className="size-4 shrink-0" strokeWidth={2} />
+              <span className="hidden sm:inline">Broadcast Pengumuman Massal</span>
+              <span className="sm:hidden">Broadcast</span>
             </button>
           </div>
 
-          <div className="grid grid-cols-4 border-b border-[#E6E2D8]">
+          <div className="grid grid-cols-2 sm:grid-cols-4 border-b border-[#E6E2D8]">
             {[
               ["Total Pesan Hari Ini", propOutbox.length, "text-[#2B211A]"],
               ["Terkirim", delivered, "text-emerald-700"],
@@ -440,7 +446,7 @@ export default function WhatsAppPage({
             ))}
           </div>
 
-          <div className="flex items-center justify-between px-4 py-2">
+          <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
             <p className="text-[11.5px] text-slate-500">
               Read rate{" "}
               <b className="font-semibold text-slate-800">
@@ -448,7 +454,7 @@ export default function WhatsAppPage({
               </b>{" "}
               · rata-rata dibaca 14 menit
             </p>
-            <div className="relative w-[200px]">
+            <div className="relative w-full sm:w-[200px]">
               <Search className="pointer-events-none absolute left-2.5 top-1/2 size-3.5 -translate-y-1/2 text-slate-400" />
               <input
                 value={q}
@@ -459,8 +465,8 @@ export default function WhatsAppPage({
             </div>
           </div>
 
-          <div className="min-h-0 flex-1 overflow-y-auto border-t border-[#E6E2D8]">
-            <table className="w-full text-[12.5px]">
+          <div className="min-h-0 flex-1 overflow-auto border-t border-[#E6E2D8]">
+            <table className="w-full min-w-[540px] text-[12.5px]">
               <thead className="sticky top-0 z-10 bg-[#FAF8F5] text-left text-[10.5px] font-semibold uppercase tracking-[0.08em] text-slate-500 shadow-[0_1px_0_#E6E2D8]">
                 <tr>
                   <th className="px-4 py-2">Waktu</th>
@@ -557,24 +563,20 @@ export default function WhatsAppPage({
           remaining={remaining}
           propertyName={propertyName}
           onClose={() => setBroadcast(false)}
-          onSend={() => {
-            const time = new Date()
-              .toLocaleTimeString("id-ID", {
-                hour: "2-digit",
-                minute: "2-digit",
-                timeZone: "Asia/Jakarta",
-              })
-              .replace(".", ":")
-            push(
+          onSend={(messageText) => {
+            store.logWaOutbox(
               rooms
                 .filter((r) => r.status !== "vacant")
-                .map((r) => ({
-                  propId,
-                  time,
-                  room: r.no,
-                  name: shortName(r.tenant),
-                  tpl: "Broadcast",
-                })),
+                .map((r) => {
+                  const tObj = store.tenants.find((x) => x.id === r.tenantId)
+                  return {
+                    room: r.no,
+                    name: shortName(r.tenant),
+                    phone: tObj?.phone,
+                    tpl: "Broadcast",
+                    body: messageText,
+                  }
+                }),
             )
             setBroadcast(false)
             notify(`Broadcast dikirim ke ${occupied} penghuni`)
@@ -596,7 +598,7 @@ function BroadcastDialog({
   remaining: number
   propertyName: string
   onClose: () => void
-  onSend: () => void
+  onSend: (msg: string) => void
 }) {
   const [text, setText] = useState(
     "Info Penghuni: Akan ada pemeliharaan pompa air pada Minggu, 13 Des 2026 pukul 09:00–12:00 WIB. Mohon menampung air secukupnya. Terima kasih.",
@@ -671,7 +673,7 @@ function BroadcastDialog({
             Batal
           </button>
           <button
-            onClick={onSend}
+            onClick={() => onSend(text)}
             disabled={!enough || !text.trim()}
             className="flex h-9 items-center gap-1.5 rounded-lg bg-[#F59E0B] px-4 text-[12.5px] font-semibold text-[#2B211A] hover:bg-[#D97706] hover:text-white disabled:opacity-50"
           >
