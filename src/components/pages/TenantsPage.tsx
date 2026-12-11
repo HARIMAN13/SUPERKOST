@@ -182,45 +182,53 @@ export default function TenantsPage() {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#E6E2D8]">
-              {past
-                .filter((t) => match(t.name, null, t.phone))
-                .map((t) => {
-                  const dep = s.deposits.find((d) => d.tenantId === t.id)
-                  return (
-                    <tr key={t.id}>
-                      <td className="px-4 py-2.5">
-                        <div className="flex items-center gap-2.5">
-                          <Avatar name={t.name} />
-                          <span className="font-semibold text-slate-800">
-                            {t.name}
-                          </span>
-                        </div>
-                      </td>
-                      <td className="py-2.5 text-slate-600">
-                        {fmtDate(t.start)} –{" "}
-                        {t.endDate ? fmtDate(t.endDate) : "-"}
-                      </td>
-                      <td className="py-2.5 text-slate-600">
-                        {t.endDate ? fmtDate(t.endDate) : "-"}
-                      </td>
-                      <td className="px-4 py-2.5 text-right">
-                        {dep && (
-                          <button
-                            onClick={() =>
-                              s.openModal({
-                                type: "doc",
-                                doc: { kind: "clearance", depositId: dep.id },
-                              })
-                            }
-                            className="text-[12px] font-semibold text-[#5C432C] hover:underline"
-                          >
-                            Refund {rupiah(dep.refund ?? 0)} · Berita Acara
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  )
-                })}
+              {past.filter((t) => match(t.name, null, t.phone)).length === 0 ? (
+                <tr>
+                  <td colSpan={4} className="px-4 py-10 text-center text-[12.5px] text-slate-500">
+                    Belum ada penghuni yang selesai kontrak (checkout).
+                  </td>
+                </tr>
+              ) : (
+                past
+                  .filter((t) => match(t.name, null, t.phone))
+                  .map((t) => {
+                    const dep = s.deposits.find((d) => d.tenantId === t.id)
+                    return (
+                      <tr key={t.id}>
+                        <td className="px-4 py-2.5">
+                          <div className="flex items-center gap-2.5">
+                            <Avatar name={t.name} />
+                            <span className="font-semibold text-slate-800">
+                              {t.name}
+                            </span>
+                          </div>
+                        </td>
+                        <td className="py-2.5 text-slate-600">
+                          {fmtDate(t.start)} –{" "}
+                          {t.endDate ? fmtDate(t.endDate) : "-"}
+                        </td>
+                        <td className="py-2.5 text-slate-600">
+                          {t.endDate ? fmtDate(t.endDate) : "-"}
+                        </td>
+                        <td className="px-4 py-2.5 text-right">
+                          {dep && (
+                            <button
+                              onClick={() =>
+                                s.openModal({
+                                  type: "doc",
+                                  doc: { kind: "clearance", depositId: dep.id },
+                                })
+                              }
+                              className="text-[12px] font-semibold text-[#5C432C] hover:underline"
+                            >
+                              Refund {rupiah(dep.refund ?? 0)} · Berita Acara
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    )
+                  })
+              )}
             </tbody>
           </table>
           </div>

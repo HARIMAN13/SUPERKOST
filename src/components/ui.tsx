@@ -99,7 +99,7 @@ export function ModalShell({
         </header>
         <div className="min-h-0 flex-1 overflow-y-auto">{children}</div>
         {footer && (
-          <footer className="flex items-center justify-end gap-2 border-t border-[#E6E2D8] bg-[#FAF8F5] px-5 py-3">
+          <footer className="flex flex-wrap items-center justify-end gap-2 border-t border-[#E6E2D8] bg-[#FAF8F5] px-4 sm:px-5 py-3">
             {footer}
           </footer>
         )}
@@ -223,7 +223,7 @@ export function Btn({
       type={type}
       onClick={onClick}
       disabled={disabled}
-      className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-3.5 text-[12.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${v} ${className}`}
+      className={`inline-flex min-h-9 shrink-0 items-center justify-center gap-1.5 rounded-lg px-3.5 py-1.5 text-center text-[12.5px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${v} ${className}`}
     >
       {children}
     </button>

@@ -29,6 +29,7 @@ export default function CheckInModal({
   const [ecPhone, setEcPhone] = useState(editing?.emergency.phone ?? "")
   const [start, setStart] = useState(editing?.start ?? TODAY)
   const [deposit, setDeposit] = useState(1_000_000)
+  const [billingCycle, setBillingCycle] = useState<"monthly" | "quarterly" | "yearly">("monthly")
   const [method, setMethod] = useState("Tunai")
   const [ktp, setKtp] = useState<string | undefined>(editing?.ktp)
   const [ktpName, setKtpName] = useState("")
@@ -36,6 +37,8 @@ export default function CheckInModal({
   const [touched, setTouched] = useState(false)
 
   const selected = s.rooms.find((r) => r.no === room)
+  const cycleMultiplier =
+    billingCycle === "yearly" ? 12 : billingCycle === "quarterly" ? 3 : 1
   const errors = {
     room: !editing && !room ? "Pilih kamar kosong" : "",
     name: name.trim().length < 3 ? "Nama minimal 3 karakter" : "",
@@ -79,6 +82,7 @@ export default function CheckInModal({
       deposit,
       ktp,
       method,
+      billingCycle,
     })
     onClose()
     s.openDrawer(room as number)
@@ -107,9 +111,9 @@ export default function CheckInModal({
             <p className="mr-auto text-[11.5px] text-slate-500">
               Diterima hari ini:{" "}
               <b className="text-slate-900 tabular-nums">
-                {rupiah(selected.price + deposit)}
+                {rupiah(selected.price * cycleMultiplier + deposit)}
               </b>{" "}
-              (sewa + deposit)
+              ({billingCycle === "quarterly" ? "sewa 3 bln" : billingCycle === "yearly" ? "sewa 1 thn" : "sewa 1 bln"} + deposit)
             </p>
           )}
           <Btn variant="secondary" onClick={onClose}>
@@ -223,13 +227,33 @@ export default function CheckInModal({
               <Field label="Nominal Uang Deposit Awal">
                 <MoneyInput value={deposit} onChange={setDeposit} />
               </Field>
-              <Field label="Metode Bayar (Sewa Bulan Pertama + Deposit)">
+              <Field label="Siklus Bayar Sewa">
+                <SelectBox
+                  value={billingCycle}
+                  onChange={(v) =>
+                    setBillingCycle(v as "monthly" | "quarterly" | "yearly")
+                  }
+                >
+                  <option value="monthly">Bulanan (1 Bulan)</option>
+                  <option value="quarterly">Triwulanan (3 Bulan · R-03)</option>
+                  <option value="yearly">Tahunan (12 Bulan)</option>
+                </SelectBox>
+              </Field>
+              <Field
+                label="Metode Bayar (Sewa Awal + Deposit)"
+                className="sm:col-span-2"
+              >
                 <SelectBox value={method} onChange={setMethod}>
-                  {["Tunai", "Transfer BCA", "Transfer Mandiri", "QRIS"].map(
-                    (m) => (
-                      <option key={m}>{m}</option>
-                    ),
-                  )}
+                  {[
+                    "Tunai",
+                    "Transfer BCA",
+                    "Transfer Mandiri",
+                    "Transfer BRI",
+                    "Transfer BNI",
+                    "QRIS",
+                  ].map((m) => (
+                    <option key={m}>{m}</option>
+                  ))}
                 </SelectBox>
               </Field>
             </>

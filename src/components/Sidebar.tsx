@@ -13,6 +13,8 @@ import {
   LogOut,
   PanelLeftClose,
   Lock,
+  Settings,
+  Shield,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -102,6 +104,12 @@ export default function Sidebar() {
       page: "whatsapp",
       ownerOnly: true,
     },
+    {
+      icon: Settings,
+      label: "Pengaturan & Langganan",
+      page: "settings",
+      ownerOnly: true,
+    },
   ]
 
   return (
@@ -186,6 +194,15 @@ export default function Sidebar() {
         </div>
 
         <div className="space-y-0.5">
+          {(s.isPlatformAdmin || !s.isLiveDb) && (
+            <Link
+              href="/admin"
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] font-semibold text-[#5C432C] bg-[#EAE3D7]/60 hover:bg-[#E7E0D3] transition-colors"
+            >
+              <Shield className="size-3.5 shrink-0 text-[#8A623E]" />
+              <span>SUPERKOST HQ (/admin)</span>
+            </Link>
+          )}
           <Link
             href="/"
             className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] font-medium text-[#524336] hover:bg-[#E7E0D3]/80 hover:text-[#2B211A] transition-colors"

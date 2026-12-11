@@ -84,7 +84,7 @@ export default function RightFeeds({
   onApprove: (no: number) => void
   onReject: (no: number) => void
 }) {
-  const { tenants, expenses, invoices, activities, isLiveDb, navigate } = useStore()
+  const { tenants, expenses, invoices, activities, isLiveDb, isStaff, navigate } = useStore()
   const queue = rooms.filter((r) => r.status === "verify")
   const today = Number(TODAY.slice(8, 10))
   const radar = rooms
@@ -237,59 +237,61 @@ export default function RightFeeds({
         </ul>
       </Widget>
 
-      <Widget
-        icon={<Wallet className="size-4" strokeWidth={2} />}
-        title="Ringkasan Arus Kas Harian"
-        action={
-          <button
-            onClick={() => navigate("finance", "kas")}
-            className="flex items-center gap-0.5 text-[11.5px] font-semibold text-[#5C432C] hover:text-[#2B211A]"
-          >
-            Semua <ArrowUpRight className="size-3.5" />
-          </button>
-        }
-      >
-        <div className="grid grid-cols-2 gap-2 px-4 pt-3">
-          <div className="rounded-lg bg-[#10B981]/[0.07] px-2.5 py-2">
-            <p className="text-[10.5px] text-emerald-700">Masuk hari ini</p>
-            <p className="text-[13px] font-bold text-emerald-700 tabular-nums">
-              +{rupiah(inToday)}
-            </p>
+      {!isStaff && (
+        <Widget
+          icon={<Wallet className="size-4" strokeWidth={2} />}
+          title="Ringkasan Arus Kas Harian"
+          action={
+            <button
+              onClick={() => navigate("finance", "kas")}
+              className="flex items-center gap-0.5 text-[11.5px] font-semibold text-[#5C432C] hover:text-[#2B211A]"
+            >
+              Semua <ArrowUpRight className="size-3.5" />
+            </button>
+          }
+        >
+          <div className="grid grid-cols-2 gap-2 px-4 pt-3">
+            <div className="rounded-lg bg-[#10B981]/[0.07] px-2.5 py-2">
+              <p className="text-[10.5px] text-emerald-700">Masuk hari ini</p>
+              <p className="text-[13px] font-bold text-emerald-700 tabular-nums">
+                +{rupiah(inToday)}
+              </p>
+            </div>
+            <div className="rounded-lg bg-[#F6EFE6] px-2.5 py-2">
+              <p className="text-[10.5px] text-[#5C432C]">Keluar hari ini</p>
+              <p className="text-[13px] font-bold text-[#2B211A] tabular-nums">
+                -{rupiah(outToday)}
+              </p>
+            </div>
           </div>
-          <div className="rounded-lg bg-[#F6EFE6] px-2.5 py-2">
-            <p className="text-[10.5px] text-[#5C432C]">Keluar hari ini</p>
-            <p className="text-[13px] font-bold text-[#2B211A] tabular-nums">
-              -{rupiah(outToday)}
-            </p>
-          </div>
-        </div>
-        <ul className="px-4 py-2">
-          {expenses
-            .slice(0, 4)
-            .map(({ id, category: cat, desc: label, date, amount: amt }) => {
-              const Icon = CAT_ICON[cat] ?? Wallet
-              const time = date === TODAY ? "Hari ini" : fmtShort(date)
-              return (
-                <li key={id} className="flex items-center gap-2.5 py-1.5">
-                  <span className="flex size-7 items-center justify-center rounded-md border border-[#E6E2D8] text-stone-500">
-                    <Icon className="size-3.5" strokeWidth={1.8} />
-                  </span>
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate text-[12px] font-medium text-[#2B211A]">
-                      {label}
+          <ul className="px-4 py-2">
+            {expenses
+              .slice(0, 4)
+              .map(({ id, category: cat, desc: label, date, amount: amt }) => {
+                const Icon = CAT_ICON[cat] ?? Wallet
+                const time = date === TODAY ? "Hari ini" : fmtShort(date)
+                return (
+                  <li key={id} className="flex items-center gap-2.5 py-1.5">
+                    <span className="flex size-7 items-center justify-center rounded-md border border-[#E6E2D8] text-stone-500">
+                      <Icon className="size-3.5" strokeWidth={1.8} />
+                    </span>
+                    <div className="min-w-0 flex-1">
+                      <p className="truncate text-[12px] font-medium text-[#2B211A]">
+                        {label}
+                      </p>
+                      <p className="text-[10.5px] text-stone-500">
+                        {cat} · {time}
+                      </p>
+                    </div>
+                    <p className="text-[12px] font-semibold text-[#2B211A] tabular-nums">
+                      -{rupiah(amt)}
                     </p>
-                    <p className="text-[10.5px] text-stone-500">
-                      {cat} · {time}
-                    </p>
-                  </div>
-                  <p className="text-[12px] font-semibold text-[#2B211A] tabular-nums">
-                    -{rupiah(amt)}
-                  </p>
-                </li>
-              )
-            })}
-        </ul>
-      </Widget>
+                  </li>
+                )
+              })}
+          </ul>
+        </Widget>
+      )}
 
       <Widget
         icon={<Activity className="size-4" strokeWidth={2} />}

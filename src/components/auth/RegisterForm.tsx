@@ -528,7 +528,22 @@ export default function RegisterForm() {
                         className="mt-0.5 rounded border-stone-300 accent-[#5C432C] size-4"
                       />
                       <span className="text-xs text-stone-600 leading-tight">
-                        Saya menyetujui Ketentuan Layanan &amp; Kebijakan Privasi
+                        Saya menyetujui{" "}
+                        <Link
+                          href="/terms"
+                          target="_blank"
+                          className="font-semibold text-[#5C432C] underline underline-offset-2 hover:text-[#453120]"
+                        >
+                          Ketentuan Layanan
+                        </Link>{" "}
+                        &amp;{" "}
+                        <Link
+                          href="/privacy"
+                          target="_blank"
+                          className="font-semibold text-[#5C432C] underline underline-offset-2 hover:text-[#453120]"
+                        >
+                          Kebijakan Privasi
+                        </Link>{" "}
                         Superkost.
                       </span>
                     </label>

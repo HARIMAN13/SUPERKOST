@@ -86,6 +86,16 @@ export default function LandingFooter() {
                 </Link>
               </li>
               <li>
+                <Link href="/terms" className="hover:text-[#FAF8F5] transition-colors">
+                  Ketentuan Layanan (/terms)
+                </Link>
+              </li>
+              <li>
+                <Link href="/privacy" className="hover:text-[#FAF8F5] transition-colors">
+                  Kebijakan Privasi (/privacy)
+                </Link>
+              </li>
+              <li>
                 <Link
                   href="/app"
                   className="text-[#C5A572] font-semibold hover:text-[#D8B884] transition-colors"

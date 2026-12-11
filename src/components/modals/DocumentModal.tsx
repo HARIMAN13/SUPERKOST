@@ -196,6 +196,45 @@ export default function DocumentModal({
     ) : (
       <p>Data deposit tidak ditemukan.</p>
     )
+  } else if (doc.kind === "saasInvoice") {
+    const si = s.saasInvoices.find((x) => x.id === doc.saasInvoiceId)
+    title = "Invoice Langganan SaaS SUPERKOST"
+    body = si ? (
+      <>
+        <Letterhead title="Invoice Berlangganan Platform SaaS SUPERKOST" no={si.id} />
+        <div className="mt-4">
+          <Row k="Diterbitkan Oleh" v="PT SUPERKOST INOVASI DIGITAL (Surabaya)" />
+          <Row k="Ditagihkan Kepada" v={`${s.property.name} (${s.property.area})`} />
+          <Row
+            k="Paket Lisensi"
+            v={
+              si.planCode === "yearly"
+                ? "Lisensi 1 Tahun Penuh · Unlimited Kamar · 0% Komisi"
+                : "Lisensi Bulanan · Unlimited Kamar · 0% Komisi"
+            }
+          />
+          <Row k="Tanggal Pembayaran" v={fmtDate(si.paidAt)} />
+          <Row k="Metode / Gateway" v={si.paymentMethod} />
+          <Row k="Referensi Transaksi" v={si.gatewayRef} />
+          <Row k="Status" v="LUNAS (SANDBOX PAYMENT GATEWAY)" bold />
+        </div>
+        <div className="mt-4 rounded-lg border border-[#E2D3C1] bg-[#F6EFE6] px-4 py-3">
+          <p className="text-[11px] text-slate-600">Total Tagihan Dibayar</p>
+          <p className="font-display text-[22px] font-bold text-[#2B211A] tabular-nums">
+            {rupiah(si.amount)}
+          </p>
+          <p className="text-[11.5px] italic capitalize text-slate-600">
+            Terbilang: {terbilang(si.amount)} rupiah
+          </p>
+        </div>
+        <p className="mt-4 text-[11px] text-slate-500">
+          Dokumen ini diterbitkan secara elektronik oleh sistem billing SUPERKOST B2B SaaS
+          dan sah tanpa tanda tangan basah.
+        </p>
+      </>
+    ) : (
+      <p>Invoice langganan tidak ditemukan.</p>
+    )
   } else {
     const { stats, expenses } = s
     title = "Laporan Laba Rugi"

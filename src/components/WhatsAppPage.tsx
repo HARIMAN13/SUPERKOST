@@ -43,7 +43,10 @@ const SAMPLE: Record<string, string> = {
   tanggal_jatuh_tempo: "12 Des 2026",
   rekening_bank: "BCA 1234567890 a/n Muhamad Maulana Rizki",
 }
-const render = (t: string) => t.replace(/\{(\w+)\}/g, (m, k) => SAMPLE[k] ?? m)
+const render = (t: string, bankInfo?: string) =>
+  t.replace(/\{(\w+)\}/g, (m, k) =>
+    k === "rekening_bank" && bankInfo ? bankInfo : (SAMPLE[k] ?? m),
+  )
 
 function Toggle({
   on,
@@ -194,7 +197,9 @@ export default function WhatsAppPage({
         <div className="min-w-0">
           <p className="text-[11px] font-medium text-slate-500">Status Nomor</p>
           <p className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-semibold text-slate-900">
-            <span className="tabular-nums">0812-9988-7766</span>
+            <span className="tabular-nums">
+              {store.userProfile?.phone || "0812-9988-7766"}
+            </span>
             <span className="inline-flex items-center gap-1 font-normal text-slate-500">
               (Superkost Official Bot ·{" "}
               <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-700">
@@ -375,7 +380,7 @@ export default function WhatsAppPage({
               </p>
               <div className="mt-1.5 rounded-lg bg-[#EFEAE2] p-2.5">
                 <div className="ml-auto max-w-[92%] rounded-lg rounded-tr-sm bg-[#D9FDD3] px-2.5 py-1.5 text-[11.5px] leading-snug text-slate-800 shadow-sm">
-                  {render(draft)}
+                  {render(draft, store.property.bankInfo)}
                   <span className="mt-0.5 flex items-center justify-end gap-0.5 text-[9.5px] text-slate-500">
                     {rule.time ?? currentClock}{" "}
                     <CheckCheck className="size-3 text-[#10B981]" />

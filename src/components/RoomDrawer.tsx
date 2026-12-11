@@ -28,6 +28,7 @@ import {
   Receipt,
   ArrowDownLeft,
   ShieldCheck,
+  ExternalLink,
 } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
 import { rupiah, fmtDate, initials, PERIOD, TODAY, acHealth, type Room } from "@/lib/data"
@@ -469,6 +470,9 @@ function Billing({
   onMarkPaid: () => void
   onApprove: () => void
 }) {
+  const store = useStore()
+  const payPath = `/pay?inv=${encodeURIComponent(r.invoiceId || `INV/2612/${r.no}`)}&room=${encodeURIComponent(r.no)}&tenant=${encodeURIComponent(r.tenant || "Penghuni")}&amount=${r.price}&prop=${encodeURIComponent(store.property.name)}&area=${encodeURIComponent(store.property.area)}&bank=${encodeURIComponent(store.property.bankInfo)}&status=${r.status}`
+
   return (
     <section className="rounded-xl border border-[#E6E2D8] bg-white p-4">
       <SectionLabel>Tagihan Berjalan</SectionLabel>
@@ -513,28 +517,46 @@ function Billing({
               <HandCoins className="size-4 text-slate-500" /> Catat Pelunasan
               Manual / Terima Uang Tunai
             </button>
+            <a
+              href={payPath}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] text-[12px] font-semibold text-[#5C432C] hover:bg-[#F3EFE6]"
+            >
+              <ExternalLink className="size-3.5" /> Buka Link Bayar Penghuni (/pay)
+            </a>
           </div>
         </>
       ) : r.status === "verify" ? (
-        <div className="flex gap-2.5 rounded-lg border-l-[3px] border-[#F59E0B] bg-[#FFFBEB] px-3 py-2.5">
-          <Clock
-            className="mt-0.5 size-4 shrink-0 text-[#F59E0B]"
-            strokeWidth={2.2}
-          />
-          <div className="flex-1">
-            <p className="text-[12.5px] font-semibold text-amber-900">
-              Bukti Transfer Periode {PERIOD} Menunggu Verifikasi
-            </p>
-            <p className="mt-0.5 text-[11px] text-amber-700/80">
-              Nominal {rupiah(r.price)} · Cek di Antrean Verifikasi Pembayaran
-            </p>
+        <div className="space-y-2">
+          <div className="flex gap-2.5 rounded-lg border-l-[3px] border-[#F59E0B] bg-[#FFFBEB] px-3 py-2.5">
+            <Clock
+              className="mt-0.5 size-4 shrink-0 text-[#F59E0B]"
+              strokeWidth={2.2}
+            />
+            <div className="flex-1">
+              <p className="text-[12.5px] font-semibold text-amber-900">
+                Bukti Transfer Periode {PERIOD} Menunggu Verifikasi
+              </p>
+              <p className="mt-0.5 text-[11px] text-amber-700/80">
+                Nominal {rupiah(r.price)} · Cek di Antrean Verifikasi Pembayaran
+              </p>
+            </div>
+            <button
+              onClick={onApprove}
+              className="self-center rounded-md bg-[#10B981] px-2.5 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#059669]"
+            >
+              Setujui Lunas
+            </button>
           </div>
-          <button
-            onClick={onApprove}
-            className="self-center rounded-md bg-[#10B981] px-2.5 py-1.5 text-[11.5px] font-semibold text-white hover:bg-[#059669]"
+          <a
+            href={payPath}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="flex h-9 w-full items-center justify-center gap-1.5 rounded-lg border border-[#E6E2D8] bg-[#FAF8F5] text-[12px] font-semibold text-[#5C432C] hover:bg-[#F3EFE6]"
           >
-            Setujui Lunas
-          </button>
+            <ExternalLink className="size-3.5" /> Lihat Halaman Tagihan Penghuni (/pay)
+          </a>
         </div>
       ) : (
         <div className="flex gap-2.5 rounded-lg border-l-[3px] border-[#10B981] bg-[#ECFDF5] px-3 py-2.5">

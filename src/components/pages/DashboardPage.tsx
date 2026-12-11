@@ -1,4 +1,4 @@
-import { Database, ShieldCheck, TrendingUp, UserPlus, Vault, Wrench, MessageSquareText } from "lucide-react"
+import { Activity, Database, ShieldCheck, TrendingUp, UserPlus, Vault, Wrench, MessageSquareText } from "lucide-react"
 import { useStore } from "@/store/store"
 import { fmtDate, rupiah, TODAY, toDate } from "@/lib/data"
 import StatCards from "../StatCards"
@@ -120,92 +120,150 @@ export default function DashboardPage() {
 
       <StatCards />
 
-      {/* Executive Financial & BaaS Cloud Snapshot Bar */}
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
-        <button
-          type="button"
-          onClick={() => s.navigate("finance", "laba")}
-          className="flex items-center justify-between rounded-xl border border-[#E6E2D8] bg-white px-4 py-3 text-left hover:border-[#C5A572] transition-colors"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
-              <TrendingUp className="size-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium text-stone-500">
-                Laba Bersih Bulan Ini
-              </p>
-              <p className="font-display text-[16px] font-bold text-[#2B211A] tabular-nums truncate">
-                {rupiah(s.stats.net)}
-              </p>
-            </div>
-          </div>
-          <span className="text-[11px] font-semibold text-[#5C432C] shrink-0">
-            Laba Rugi →
-          </span>
-        </button>
+      {/* Business Health Indicator + Executive Financial & BaaS Snapshot (Owner Only) */}
+      {!s.isStaff && (() => {
+        const occPct = s.rooms.length ? (s.stats.occupied / s.rooms.length) * 100 : 0
+        const totalRev = s.stats.income + s.stats.otherIncome
+        const marginPct = totalRev > 0 ? (s.stats.net / totalRev) * 100 : 0
+        const overdueCount = s.stats.overdue.length
+        const acCount = s.stats.acOverdue.length
+        const healthState =
+          occPct >= 80 && overdueCount <= 2 && marginPct >= 50
+            ? {
+                label: "SEHAT",
+                badge: "bg-emerald-100 text-emerald-800 border-emerald-200",
+                note: `Okupansi ${occPct.toFixed(0)}% & margin laba ${marginPct.toFixed(0)}% terjaga baik.${acCount ? ` Jadwalkan cuci ${acCount} unit AC.` : ""}`,
+              }
+            : overdueCount >= 4 || (s.rooms.length > 0 && occPct < 60) || s.stats.net < 0
+              ? {
+                  label: "KRITIS",
+                  badge: "bg-rose-100 text-rose-800 border-rose-200",
+                  note: `${overdueCount} kamar menunggak dan okupansi ${occPct.toFixed(0)}%. Prioritaskan kirim pengingat WA & isi kamar kosong.`,
+                }
+              : {
+                  label: "PERLU PERHATIAN",
+                  badge: "bg-amber-100 text-amber-800 border-amber-200",
+                  note: `Ada ${overdueCount} tunggakan sewa${acCount ? ` dan ${acCount} AC melewati siklus 5 bulan` : ""}. Cek panel verifikasi & maintenance.`,
+                }
 
-        <button
-          type="button"
-          onClick={() => s.navigate("deposits")}
-          className="flex items-center justify-between rounded-xl border border-[#E6E2D8] bg-white px-4 py-3 text-left hover:border-[#C5A572] transition-colors"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#F6EFE6] text-[#5C432C]">
-              <Vault className="size-4" />
-            </span>
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium text-stone-500">
-                Deposit Escrow Terkunci
-              </p>
-              <p className="font-display text-[16px] font-bold text-[#2B211A] tabular-nums truncate">
-                {rupiah(s.stats.depositHeld)}{" "}
-                <span className="text-[11px] font-normal text-stone-500">
-                  ({s.stats.depositCount} unit)
+        return (
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#E2D3C1] bg-[#F6EFE6]/70 px-4 py-2.5">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white text-[#5C432C] ring-1 ring-[#E2D3C1]">
+                  <Activity className="size-4" />
                 </span>
-              </p>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <p className="text-[12px] font-bold text-[#2B211A]">
+                      Status Kesehatan Bisnis Properti:
+                    </p>
+                    <span className={`rounded-full border px-2 py-0.5 text-[10px] font-extrabold ${healthState.badge}`}>
+                      {healthState.label}
+                    </span>
+                  </div>
+                  <p className="text-[11.5px] text-stone-600 truncate sm:whitespace-normal">
+                    {healthState.note}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => s.navigate("finance", "laba")}
+                className="text-[11.5px] font-semibold text-[#5C432C] hover:underline shrink-0"
+              >
+                Evaluasi Laba Rugi →
+              </button>
             </div>
-          </div>
-          <span className="text-[11px] font-semibold text-[#5C432C] shrink-0">
-            Escrow →
-          </span>
-        </button>
 
-        <button
-          type="button"
-          onClick={() => s.openModal({ type: "guide" })}
-          className="flex items-center justify-between rounded-xl border border-[#E6E2D8] bg-white px-4 py-3 text-left hover:border-[#C5A572] transition-colors"
-        >
-          <div className="flex items-center gap-3 min-w-0">
-            <span
-              className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${
-                s.isLiveDb
-                  ? "bg-emerald-50 text-emerald-700"
-                  : "bg-amber-50 text-amber-700"
-              }`}
-            >
-              {s.isLiveDb ? (
-                <ShieldCheck className="size-4" />
-              ) : (
-                <Database className="size-4" />
-              )}
-            </span>
-            <div className="min-w-0">
-              <p className="text-[11px] font-medium text-stone-500">
-                Status Cloud &amp; Akses RLS
-              </p>
-              <p className="font-display text-[14px] font-bold text-[#2B211A] truncate">
-                {s.isLiveDb
-                  ? `Supabase Live · ${s.isStaff ? "Staf" : "Owner"}`
-                  : "Mode Sandbox Lokal"}
-              </p>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              <button
+                type="button"
+                onClick={() => s.navigate("finance", "laba")}
+                className="flex items-center justify-between rounded-xl border border-[#E6E2D8] bg-white px-4 py-3 text-left hover:border-[#C5A572] transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                    <TrendingUp className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium text-stone-500">
+                      Laba Bersih Bulan Ini
+                    </p>
+                    <p className="font-display text-[16px] font-bold text-[#2B211A] tabular-nums truncate">
+                      {rupiah(s.stats.net)}
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[11px] font-semibold text-[#5C432C] shrink-0">
+                  Laba Rugi →
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => s.navigate("deposits")}
+                className="flex items-center justify-between rounded-xl border border-[#E6E2D8] bg-white px-4 py-3 text-left hover:border-[#C5A572] transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span className="flex size-9 shrink-0 items-center justify-center rounded-lg bg-[#F6EFE6] text-[#5C432C]">
+                    <Vault className="size-4" />
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium text-stone-500">
+                      Deposit Escrow Terkunci
+                    </p>
+                    <p className="font-display text-[16px] font-bold text-[#2B211A] tabular-nums truncate">
+                      {rupiah(s.stats.depositHeld)}{" "}
+                      <span className="text-[11px] font-normal text-stone-500">
+                        ({s.stats.depositCount} unit)
+                      </span>
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[11px] font-semibold text-[#5C432C] shrink-0">
+                  Escrow →
+                </span>
+              </button>
+
+              <button
+                type="button"
+                onClick={() => s.openModal({ type: "guide" })}
+                className="flex items-center justify-between rounded-xl border border-[#E6E2D8] bg-white px-4 py-3 text-left hover:border-[#C5A572] transition-colors"
+              >
+                <div className="flex items-center gap-3 min-w-0">
+                  <span
+                    className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${
+                      s.isLiveDb
+                        ? "bg-emerald-50 text-emerald-700"
+                        : "bg-amber-50 text-amber-700"
+                    }`}
+                  >
+                    {s.isLiveDb ? (
+                      <ShieldCheck className="size-4" />
+                    ) : (
+                      <Database className="size-4" />
+                    )}
+                  </span>
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-medium text-stone-500">
+                      Status Cloud &amp; Akses RLS
+                    </p>
+                    <p className="font-display text-[14px] font-bold text-[#2B211A] truncate">
+                      {s.isLiveDb
+                        ? "Supabase Live · Owner"
+                        : "Mode Sandbox Lokal"}
+                    </p>
+                  </div>
+                </div>
+                <span className="text-[11px] font-semibold text-[#5C432C] shrink-0">
+                  Detail →
+                </span>
+              </button>
             </div>
           </div>
-          <span className="text-[11px] font-semibold text-[#5C432C] shrink-0">
-            Detail →
-          </span>
-        </button>
-      </div>
+        )
+      })()}
 
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,65fr)_minmax(0,35fr)] items-start gap-4">
         <RoomGrid

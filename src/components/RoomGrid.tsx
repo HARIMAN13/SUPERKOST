@@ -4,37 +4,59 @@ import {
   Plus,
   Crown,
   LayoutGrid,
+  Pencil,
 } from "lucide-react"
 import { useState } from "react"
 import { rupiah, type Room } from "@/lib/data"
+import { useStore } from "@/store/store"
 
-type Filter = "all" | number | "overdue"
+type Filter = "all" | number | "overdue" | "vacant" | "verify" | "type:Deluxe" | "type:Standard" | "type:Superior"
 
 function RoomCard({
   r,
   onAction,
   onOpen,
+  onEditPrice,
+  isStaff,
 }: {
   r: Room
   onAction: (r: Room) => void
   onOpen: (r: Room) => void
+  onEditPrice: (r: Room) => void
+  isStaff: boolean
 }) {
   if (r.status === "vacant") {
     return (
       <div className="flex min-h-[118px] flex-col rounded-[10px] border border-dashed border-[#D6D1C7] bg-[#F3F0EA] p-2.5">
-        <p className="text-[12px] font-semibold text-stone-600">
-          Kmr {r.no}{" "}
-          <span className="font-normal text-stone-400">(Kosong)</span>
-        </p>
+        <div className="flex items-center justify-between gap-1">
+          <p className="text-[12px] font-semibold text-stone-600">
+            Kmr {r.no}{" "}
+            <span className="font-normal text-stone-400">({r.type})</span>
+          </p>
+          {r.vip && <Crown className="size-3 text-[#C5A572]" />}
+        </div>
         <p className="mt-1 text-[10.5px] text-stone-500">
-          Siap Huni · {rupiah(r.price)}
+          Kosong · {rupiah(r.price)}
         </p>
-        <button
-          onClick={() => onAction(r)}
-          className="mt-auto flex h-6 items-center justify-center gap-1 rounded-md border border-[#E2D3C1] bg-white text-[10.5px] font-semibold text-[#5C432C] hover:bg-[#F6EFE6]"
-        >
-          <Plus className="size-3" strokeWidth={2.6} /> Check-In
-        </button>
+        <div className="mt-auto flex items-center gap-1 pt-1">
+          <button
+            onClick={() => onAction(r)}
+            className="flex h-6 flex-1 items-center justify-center gap-1 rounded-md border border-[#E2D3C1] bg-white text-[10.5px] font-semibold text-[#5C432C] hover:bg-[#F6EFE6]"
+          >
+            <Plus className="size-3" strokeWidth={2.6} /> Check-In
+          </button>
+          {!isStaff && (
+            <button
+              type="button"
+              onClick={() => onEditPrice(r)}
+              title={`Edit tarif Kamar ${r.no}`}
+              aria-label={`Edit tarif Kamar ${r.no}`}
+              className="flex h-6 items-center justify-center gap-1 rounded-md border border-[#E2D3C1] bg-white px-1.5 text-[10px] font-semibold text-stone-600 hover:bg-[#F6EFE6] hover:text-[#5C432C]"
+            >
+              <Pencil className="size-2.5" /> Tarif
+            </button>
+          )}
+        </div>
       </div>
     )
   }
@@ -132,9 +154,13 @@ export default function RoomGrid({
   onOpen: (r: Room) => void
   cols?: string
 }) {
+  const store = useStore()
   const [filter, setFilter] = useState<Filter>("all")
   const overdueCount = rooms.filter((r) => r.status === "overdue").length
+  const vacantCount = rooms.filter((r) => r.status === "vacant").length
+  const verifyCount = rooms.filter((r) => r.status === "verify").length
   const floors = [...new Set(rooms.map((r) => r.floor))]
+  const roomTypes = [...new Set(rooms.map((r) => r.type))]
   const tabs: { k: Filter; label: string; n: number }[] = [
     { k: "all", label: "Semua", n: rooms.length },
     ...floors.map((f) => ({
@@ -142,15 +168,27 @@ export default function RoomGrid({
       label: `Lantai ${f}`,
       n: rooms.filter((r) => r.floor === f).length,
     })),
-    { k: "overdue", label: "Hanya Nunggak", n: overdueCount },
+    { k: "vacant", label: "Kosong", n: vacantCount },
+    ...(verifyCount > 0 ? [{ k: "verify" as const, label: "Verifikasi", n: verifyCount }] : []),
+    { k: "overdue", label: "Nunggak", n: overdueCount },
+    ...roomTypes.map((tp) => ({
+      k: `type:${tp}` as Filter,
+      label: tp,
+      n: rooms.filter((r) => r.type === tp).length,
+    })),
   ]
-  const shown = rooms.filter((r) =>
-    filter === "all"
-      ? true
-      : filter === "overdue"
-        ? r.status === "overdue"
-        : r.floor === filter,
-  )
+  const shown = rooms.filter((r) => {
+    if (filter === "all") return true
+    if (filter === "overdue" || filter === "vacant" || filter === "verify") {
+      return r.status === filter
+    }
+    if (typeof filter === "string" && filter.startsWith("type:")) {
+      return r.type === filter.slice(5)
+    }
+    return r.floor === filter
+  })
+  const handleEditPrice = (r: Room) =>
+    store.openModal({ type: "roomAction", kind: "tarif", roomNo: r.no })
 
   return (
     <section className="rounded-xl border border-[#E6E2D8] bg-white">
@@ -207,6 +245,8 @@ export default function RoomGrid({
                         r={r}
                         onAction={onAction}
                         onOpen={onOpen}
+                        onEditPrice={handleEditPrice}
+                        isStaff={store.isStaff}
                       />
                     ))}
                 </div>
@@ -216,12 +256,21 @@ export default function RoomGrid({
         ) : shown.length ? (
           <div className={`grid ${cols} gap-2`}>
             {shown.map((r) => (
-              <RoomCard key={r.no} r={r} onAction={onAction} onOpen={onOpen} />
+              <RoomCard
+                key={r.no}
+                r={r}
+                onAction={onAction}
+                onOpen={onOpen}
+                onEditPrice={handleEditPrice}
+                isStaff={store.isStaff}
+              />
             ))}
           </div>
         ) : (
           <p className="py-16 text-center text-[12.5px] text-stone-500">
-            Tidak ada kamar yang menunggak. Arus kas sehat.
+            {filter === "overdue"
+              ? "Tidak ada kamar yang menunggak. Arus kas sehat."
+              : "Tidak ada kamar pada kategori filter ini."}
           </p>
         )}
 

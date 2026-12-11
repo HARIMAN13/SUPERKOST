@@ -13,12 +13,13 @@ import {
   ShieldCheck,
   Database,
   CheckCircle2,
+  Shield,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
 
 export default function LoginForm() {
   const router = useRouter();
-  const [role, setRole] = useState<"owner" | "staff">("owner");
+  const [role, setRole] = useState<"owner" | "staff" | "admin">("owner");
   const [email, setEmail] = useState("maulana@superkost.id");
   const [password, setPassword] = useState("Superkost2026!");
   const [showPassword, setShowPassword] = useState(false);
@@ -27,11 +28,14 @@ export default function LoginForm() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [resetNotice, setResetNotice] = useState<string | null>(null);
 
-  const handleRoleChange = (newRole: "owner" | "staff") => {
+  const handleRoleChange = (newRole: "owner" | "staff" | "admin") => {
     setRole(newRole);
     setErrorMessage(null);
     setResetNotice(null);
-    if (newRole === "owner") {
+    if (newRole === "admin") {
+      setEmail("admin@superkost.id");
+      setPassword("Superkost2026!");
+    } else if (newRole === "owner") {
       setEmail("maulana@superkost.id");
       setPassword("Superkost2026!");
     } else {
@@ -85,13 +89,13 @@ export default function LoginForm() {
     if (!supabase) {
       setTimeout(() => {
         setIsLoading(false);
-        router.push("/app");
+        router.push(role === "admin" ? "/admin" : "/app");
       }, 400);
       return;
     }
 
     try {
-      const { error } = await supabase.auth.signInWithPassword({
+      const { data: authRes, error } = await supabase.auth.signInWithPassword({
         email: email.trim(),
         password,
       });
@@ -104,6 +108,18 @@ export default function LoginForm() {
         );
         setIsLoading(false);
         return;
+      }
+
+      if (role === "admin" && authRes.user) {
+        const { data: prof } = await supabase
+          .from("profiles")
+          .select("is_platform_admin")
+          .eq("id", authRes.user.id)
+          .single();
+        if (prof?.is_platform_admin) {
+          router.push("/admin");
+          return;
+        }
       }
 
       router.push("/app");
@@ -147,28 +163,39 @@ export default function LoginForm() {
       <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
         <div className="bg-white py-8 px-6 sm:px-10 shadow-xl shadow-stone-900/5 sm:rounded-2xl border border-stone-200/90 animate-fade-in">
           {/* Quick Role Switcher for Demo */}
-          <div className="mb-6 rounded-xl bg-[#F3F0EA] p-1 flex border border-stone-200/80">
+          <div className="mb-6 rounded-xl bg-[#F3F0EA] p-1 grid grid-cols-3 gap-1 border border-stone-200/80">
             <button
               type="button"
               onClick={() => handleRoleChange("owner")}
-              className={`flex-1 rounded-lg py-2 text-xs font-semibold transition-all ${
+              className={`rounded-lg py-2 text-[11.5px] font-semibold transition-all ${
                 role === "owner"
                   ? "bg-[#5C432C] text-[#FAF8F5] shadow-2xs"
                   : "text-stone-600 hover:text-[#2B211A]"
               }`}
             >
-              Owner / Manajer
+              Owner Kos
             </button>
             <button
               type="button"
               onClick={() => handleRoleChange("staff")}
-              className={`flex-1 rounded-lg py-2 text-xs font-semibold transition-all ${
+              className={`rounded-lg py-2 text-[11.5px] font-semibold transition-all ${
                 role === "staff"
                   ? "bg-[#5C432C] text-[#FAF8F5] shadow-2xs"
                   : "text-stone-600 hover:text-[#2B211A]"
               }`}
             >
-              Penjaga Kost (Staf)
+              Staf Kost
+            </button>
+            <button
+              type="button"
+              onClick={() => handleRoleChange("admin")}
+              className={`rounded-lg py-2 text-[11.5px] font-semibold transition-all ${
+                role === "admin"
+                  ? "bg-[#2B211A] text-[#E6C99B] shadow-2xs"
+                  : "text-stone-600 hover:text-[#2B211A]"
+              }`}
+            >
+              Admin HQ
             </button>
           </div>
 
@@ -274,27 +301,51 @@ export default function LoginForm() {
 
           {/* Direct Demo & Sandbox Distinction */}
           <div className="mt-6 pt-5 border-t border-stone-100 space-y-3">
-            <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 text-[11px] text-stone-700">
+            <div className="rounded-xl border border-emerald-200 bg-emerald-50/50 p-3 text-[11px] text-stone-700 space-y-0.5">
               <p className="flex items-center gap-1.5 font-bold text-[#2B211A]">
                 <Database className="size-3.5 text-emerald-700" />
                 Jalur 1 · Live Cloud DB (Data Permanen ke Supabase):
               </p>
-              <p className="mt-1">
-                • <b>Owner:</b> <span className="font-mono">maulana@superkost.id</span> / <span className="font-mono">Superkost2026!</span>
+              <p className="pt-0.5">
+                • <b>Owner Kos:</b> <span className="font-mono">maulana@superkost.id</span> / <span className="font-mono">Superkost2026!</span>
               </p>
               <p>
-                • <b>Staf:</b> <span className="font-mono">darto.staf@superkost.id</span> / <span className="font-mono">Superkost2026!</span>
+                • <b>Staf Penjaga:</b> <span className="font-mono">darto.staf@superkost.id</span> / <span className="font-mono">Superkost2026!</span>
+              </p>
+              <p>
+                • <b>Admin HQ:</b> <span className="font-mono">admin@superkost.id</span> / <span className="font-mono">Superkost2026!</span>
               </p>
             </div>
 
-            <div className="space-y-1.5">
-              <Link
-                href="/app"
-                className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-[#FAF8F5] py-2.5 text-xs font-semibold text-[#2B211A] hover:bg-stone-100 transition-colors"
-              >
-                <UserCheck className="size-3.5 text-[#5C432C]" />
-                <span>Jalur 2 · Buka Sandbox Demo (Tanpa Login, Lokal)</span>
-              </Link>
+            <div className="space-y-2">
+              <div className="grid grid-cols-2 gap-2">
+                <Link
+                  href="/app"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-[#FAF8F5] py-2 text-[11.5px] font-semibold text-[#2B211A] hover:bg-stone-100 transition-colors"
+                >
+                  <UserCheck className="size-3.5 text-[#5C432C]" />
+                  <span>Demo Cockpit (/app)</span>
+                </Link>
+                <Link
+                  href="/admin"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-[#FAF8F5] py-2 text-[11.5px] font-semibold text-[#2B211A] hover:bg-stone-100 transition-colors"
+                >
+                  <Shield className="size-3.5 text-[#5C432C]" />
+                  <span>Demo Admin HQ (/admin)</span>
+                </Link>
+                <Link
+                  href="/pay"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-[#FAF8F5] py-2 text-[11.5px] font-semibold text-[#2B211A] hover:bg-stone-100 transition-colors"
+                >
+                  <span>Portal Penghuni (/pay)</span>
+                </Link>
+                <Link
+                  href="/join?code=SK-DEMO26"
+                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-[#FAF8F5] py-2 text-[11.5px] font-semibold text-[#2B211A] hover:bg-stone-100 transition-colors"
+                >
+                  <span>Undang Staf (/join)</span>
+                </Link>
+              </div>
               <p className="text-center text-[10.5px] text-stone-400">
                 Mode Sandbox berjalan 100% di browser tanpa menyentuh database cloud.
               </p>

@@ -6,6 +6,7 @@ import {
   ArrowRight,
   TrendingUp,
   CheckCircle2,
+  ClipboardCheck,
 } from "lucide-react"
 import type { ReactNode } from "react"
 import { rupiah, fmtDate, since } from "@/lib/data"
@@ -54,7 +55,7 @@ const Pill = ({ children, cls }: { children: ReactNode; cls: string }) => (
 )
 
 export default function StatCards() {
-  const { rooms, stats, sendReminder, navigate } = useStore()
+  const { rooms, stats, tasks, isStaff, sendReminder, navigate } = useStore()
   const pct = rooms.length
     ? ((stats.occupied / rooms.length) * 100).toFixed(1)
     : "0"
@@ -63,6 +64,7 @@ export default function StatCards() {
     : 0
   const overdueSum = stats.overdue.reduce((s, r) => s + r.price, 0)
   const ac = stats.acOverdue[0]
+  const tasksDone = tasks.filter((t) => t.done).length
 
   return (
     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -106,36 +108,64 @@ export default function StatCards() {
         </div>
       </Card>
 
-      <Card
-        icon={<Banknote className="size-3.5" strokeWidth={2} />}
-        label="Arus Kas Masuk Bulan Ini"
-        onClick={() => navigate("finance", "laba")}
-      >
-        <p className="font-display text-[26px] font-bold leading-none tracking-tight text-[#2B211A] tabular-nums">
-          {rupiah(stats.income)}
-        </p>
-        <div className="mt-2">
-          <Pill cls="bg-[#10B981]/10 text-emerald-700">
-            <TrendingUp className="size-3" strokeWidth={2.4} /> {collected}%
-            dari target tagihan
-          </Pill>
-        </div>
-        <p className="mt-auto flex items-center gap-1 pt-3 text-[11.5px] text-stone-500">
-          <CheckCircle2 className="size-3.5 text-[#10B981]" /> Terverifikasi
-          dari {stats.paidCount} transaksi sewa
-        </p>
-      </Card>
+      {isStaff ? (
+        <Card
+          icon={<ClipboardCheck className="size-3.5" strokeWidth={2} />}
+          label="Checklist Kebersihan Shift"
+          onClick={() => navigate("staff")}
+        >
+          <p className="font-display text-[26px] font-bold leading-none tracking-tight text-[#2B211A] tabular-nums">
+            {tasksDone}/{tasks.length} Tugas
+          </p>
+          <div className="mt-2">
+            <Pill
+              cls={
+                tasks.length > 0 && tasksDone === tasks.length
+                  ? "bg-[#10B981]/10 text-emerald-700"
+                  : "bg-[#F59E0B]/12 text-amber-700"
+              }
+            >
+              {tasks.length > 0 && tasksDone === tasks.length
+                ? "Semua Tugas Selesai"
+                : "Sedang Dikerjakan"}
+            </Pill>
+          </div>
+          <p className="mt-auto flex items-center gap-1 pt-3 text-[11.5px] font-semibold text-[#5C432C]">
+            Buka Mode Kasir Staf <ArrowRight className="size-3.5" />
+          </p>
+        </Card>
+      ) : (
+        <Card
+          icon={<Banknote className="size-3.5" strokeWidth={2} />}
+          label="Arus Kas Masuk Bulan Ini"
+          onClick={() => navigate("finance", "laba")}
+        >
+          <p className="font-display text-[26px] font-bold leading-none tracking-tight text-[#2B211A] tabular-nums">
+            {rupiah(stats.income)}
+          </p>
+          <div className="mt-2">
+            <Pill cls="bg-[#10B981]/10 text-emerald-700">
+              <TrendingUp className="size-3" strokeWidth={2.4} /> {collected}%
+              dari target tagihan
+            </Pill>
+          </div>
+          <p className="mt-auto flex items-center gap-1 pt-3 text-[11.5px] text-stone-500">
+            <CheckCircle2 className="size-3.5 text-[#10B981]" /> Terverifikasi
+            dari {stats.paidCount} transaksi sewa
+          </p>
+        </Card>
+      )}
 
       <Card
         icon={<AlertCircle className="size-3.5" strokeWidth={2} />}
-        label="Tagihan Tertunggak / Piutang"
+        label={isStaff ? "Kamar Belum Lunas" : "Tagihan Tertunggak / Piutang"}
       >
         <p
           className={`font-display text-[26px] font-bold leading-none tracking-tight tabular-nums ${
             overdueSum ? "text-[#E11D48]" : "text-emerald-600"
           }`}
         >
-          {rupiah(overdueSum)}
+          {isStaff ? `${stats.overdue.length} Kamar` : rupiah(overdueSum)}
         </p>
         <div className="mt-2">
           <Pill
