@@ -30,7 +30,7 @@ import {
   ShieldCheck,
 } from "lucide-react"
 import { useEffect, useRef, useState, type ReactNode } from "react"
-import { rupiah, fmtDate, initials, type Room } from "@/lib/data"
+import { rupiah, fmtDate, initials, PERIOD, type Room } from "@/lib/data"
 import { useStore, type Store } from "@/store/store"
 import { waLink } from "@/lib/lib"
 
@@ -462,7 +462,7 @@ function Billing({
             />
             <div>
               <p className="text-[12.5px] font-semibold leading-snug text-rose-900">
-                Tagihan Periode November 2026 Menunggak {r.overdueDays} Hari{" "}
+                Tagihan Periode {PERIOD} Menunggak {r.overdueDays} Hari{" "}
                 <span className="whitespace-nowrap">
                   (Total: {rupiah(r.price)})
                 </span>
@@ -504,7 +504,7 @@ function Billing({
           />
           <div className="flex-1">
             <p className="text-[12.5px] font-semibold text-amber-900">
-              Bukti Transfer Periode November 2026 Menunggu Verifikasi
+              Bukti Transfer Periode {PERIOD} Menunggu Verifikasi
             </p>
             <p className="mt-0.5 text-[11px] text-amber-700/80">
               Nominal {rupiah(r.price)} · Cek di Antrean Verifikasi Pembayaran
@@ -544,7 +544,7 @@ function Inventory({ r }: { r: Room }) {
       name: "AC Split 1 PK · Panasonic",
       code: `INV-${r.no}-01`,
       note:
-        r.no === 204 ? "Cuci terjadwal 10 Nov 2026" : "Cuci terakhir Agu 2026",
+        r.no === 204 ? "Cuci terjadwal 15 Des 2026" : "Cuci terakhir Sep 2026",
       st: r.no === 204 ? "warn" : "ok",
     },
     {
@@ -597,7 +597,7 @@ function Inventory({ r }: { r: Room }) {
           {items.filter((i) => i.st !== "na").length} Aset Terdaftar
         </p>
         <p className="text-[11px] text-slate-500">
-          Dicek oleh penjaga · 01 Nov 2026
+          Dicek oleh penjaga · 01 Des 2026
         </p>
       </div>
       <ul className="divide-y divide-[#E6E2D8]">
@@ -644,7 +644,7 @@ function Inventory({ r }: { r: Room }) {
 function History({ r, d }: { r: Room; d: Detail }) {
   const rows = [
     {
-      p: "November 2026",
+      p: PERIOD,
       st:
         r.status === "overdue"
           ? "overdue"
@@ -654,10 +654,10 @@ function History({ r, d }: { r: Room; d: Detail }) {
       date: r.status === "paid" ? (d.paidOn ?? "—") : "—",
       via: r.status === "paid" ? (d.method ?? d.bank) : "—",
     },
-    { p: "Oktober 2026", st: "paid", date: "09 Okt 2026", via: d.bank },
-    { p: "September 2026", st: "paid", date: "10 Sep 2026", via: "Tunai" },
-    { p: "Agustus 2026", st: "late", date: "13 Agu 2026", via: d.bank },
-    { p: "Juli 2026", st: "paid", date: "08 Jul 2026", via: d.bank },
+    { p: "November 2026", st: "paid", date: "09 Nov 2026", via: d.bank },
+    { p: "Oktober 2026", st: "paid", date: "10 Okt 2026", via: "Tunai" },
+    { p: "September 2026", st: "late", date: "13 Sep 2026", via: d.bank },
+    { p: "Agustus 2026", st: "paid", date: "08 Agu 2026", via: d.bank },
   ]
   const badge: Record<string, [string, string]> = {
     paid: ["Lunas", "bg-[#10B981]/10 text-emerald-700"],

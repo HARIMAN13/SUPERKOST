@@ -218,6 +218,7 @@ export default function StaffPage() {
               onClick={() => {
                 s.wa.push([
                   {
+                    propId: s.propId,
                     time: new Date()
                       .toLocaleTimeString("id-ID", {
                         hour: "2-digit",

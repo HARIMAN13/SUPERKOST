@@ -11,6 +11,7 @@ export interface Rule {
 }
 export interface OutMsg {
   id: number
+  propId?: string
   time: string
   room: number | null
   name: string
@@ -59,18 +60,19 @@ const INITIAL_RULES: Rule[] = [
   },
 ]
 
-const seed: [string, number, string, string, OutMsg["status"]][] = [
-  ["08:00", 102, "Aditya A.", "Template H-3", "read"],
-  ["08:00", 105, "Farril N.", "Template H-3", "read"],
-  ["08:00", 107, "Intan P.", "Template H-3", "read"],
-  ["08:00", 203, "Citra A.", "Template H-3", "delivered"],
-  ["08:00", 302, "Laras W.", "Template H-3", "read"],
-  ["08:00", 306, "Ilham A.", "Template H-3", "delivered"],
-  ["09:00", 202, "Fajar N.", "Template Hari H", "read"],
-  ["09:00", 309, "Nabila Z.", "Template Hari H", "delivered"],
-  ["10:00", 204, "Dimas W.", "Template Tunggakan", "delivered"],
-  ["10:00", 308, "Reza M.", "Template Tunggakan", "read"],
-  ["10:45", 105, "Farril N.", "Kuitansi Lunas Digital", "delivered"],
+const seed: [string, string, number, string, string, OutMsg["status"]][] = [
+  ["mulyorejo", "08:00", 102, "Aditya A.", "Template H-3", "read"],
+  ["mulyorejo", "08:00", 107, "Intan P.", "Template H-3", "read"],
+  ["mulyorejo", "08:00", 203, "Citra A.", "Template H-3", "delivered"],
+  ["mulyorejo", "08:00", 302, "Laras W.", "Template H-3", "read"],
+  ["mulyorejo", "08:00", 306, "Ilham A.", "Template H-3", "delivered"],
+  ["mulyorejo", "09:00", 202, "Fajar N.", "Template Hari H", "read"],
+  ["mulyorejo", "09:00", 309, "Nabila Z.", "Template Hari H", "delivered"],
+  ["mulyorejo", "10:00", 204, "Dimas W.", "Template Tunggakan", "delivered"],
+  ["mulyorejo", "10:00", 308, "Reza M.", "Template Tunggakan", "read"],
+  ["dharmawangsa", "08:00", 102, "Rendra P.", "Template Tunggakan", "delivered"],
+  ["dharmawangsa", "09:00", 101, "Nadia K.", "Kuitansi Lunas Digital", "read"],
+  ["sukolilo", "08:00", 104, "Bintang R.", "Template H-3", "read"],
 ]
 
 export const shortName = (n = "") => {
@@ -82,8 +84,9 @@ export const shortName = (n = "") => {
 export function useWhatsApp() {
   const [rules, setRules] = useState<Rule[]>(INITIAL_RULES)
   const [outbox, setOutbox] = useState<OutMsg[]>(() =>
-    seed.map(([time, room, name, tpl, status], id) => ({
+    seed.map(([propId, time, room, name, tpl, status], id) => ({
       id,
+      propId,
       time,
       room,
       name,

@@ -41,7 +41,7 @@ const SAMPLE: Record<string, string> = {
   nama_penghuni: "Dimas",
   nomor_kamar: "204",
   nominal_tagihan: "1.500.000",
-  tanggal_jatuh_tempo: "10 Nov 2026",
+  tanggal_jatuh_tempo: "12 Des 2026",
   rekening_bank: "BCA 1234567890 a/n Muhamad Maulana Rizki",
 }
 const render = (t: string) => t.replace(/\{(\w+)\}/g, (m, k) => SAMPLE[k] ?? m)
@@ -80,10 +80,14 @@ function Toggle({
 export default function WhatsAppPage({
   wa,
   rooms,
+  propId,
+  propertyName,
   notify,
 }: {
   wa: WhatsAppState
   rooms: Room[]
+  propId: string
+  propertyName: string
   notify: (m: string) => void
 }) {
   const { rules, setRules, outbox, used, push } = wa
@@ -128,15 +132,16 @@ export default function WhatsAppPage({
   const pct = Math.min(100, (used / QUOTA) * 100)
   const remaining = QUOTA - used
 
-  const shown = outbox.filter(
+  const propOutbox = outbox.filter((m) => !m.propId || m.propId === propId)
+  const shown = propOutbox.filter(
     (m) =>
       !q ||
       `${m.room ?? ""} ${m.name} ${m.tpl}`
         .toLowerCase()
         .includes(q.toLowerCase()),
   )
-  const read = outbox.filter((m) => m.status === "read").length
-  const delivered = outbox.filter((m) => m.status !== "sending").length
+  const read = propOutbox.filter((m) => m.status === "read").length
+  const delivered = propOutbox.filter((m) => m.status !== "sending").length
 
   return (
     <div className="space-y-4">
@@ -162,7 +167,7 @@ export default function WhatsAppPage({
           <MessageSquareText className="size-5" strokeWidth={1.9} />
         </span>
         <div className="min-w-0">
-          <p className="flex items-center gap-2 text-[13px] font-semibold text-slate-900">
+          <p className="flex flex-wrap items-center gap-2 text-[13px] font-semibold text-slate-900">
             WhatsApp Gateway Connected
             <span className="inline-flex items-center gap-1 rounded-full bg-[#10B981]/10 px-2 py-0.5 text-[10.5px] font-semibold text-emerald-700 ring-1 ring-inset ring-[#10B981]/25">
               <span className="relative flex size-1.5">
@@ -171,19 +176,22 @@ export default function WhatsAppPage({
               </span>
               Online
             </span>
+            <span className="inline-flex items-center rounded-full bg-amber-50 px-2 py-0.5 text-[10.5px] font-semibold text-amber-800 ring-1 ring-inset ring-amber-200">
+              Mode Simulasi / Sandbox
+            </span>
           </p>
           <p className="mt-0.5 flex items-center gap-1.5 text-[11.5px] text-slate-500">
             <Server className="size-3.5 text-[#5C432C]" /> Fonnte API{" "}
-            <span className="text-slate-300">•</span> Node ID: SBY-01
+            <span className="text-slate-300">•</span> Node ID: SBY-01 (Simulasi Uji Coba)
           </p>
         </div>
-        <span className="h-9 w-px bg-[#E2E8F0]" />
+        <span className="hidden lg:block h-9 w-px bg-[#E2E8F0]" />
         <div className="min-w-0">
           <p className="text-[11px] font-medium text-slate-500">Status Nomor</p>
-          <p className="flex items-center gap-1.5 text-[12.5px] font-semibold text-slate-900">
+          <p className="flex flex-wrap items-center gap-1.5 text-[12.5px] font-semibold text-slate-900 whitespace-nowrap">
             <span className="tabular-nums">0812-9988-7766</span>
             <span className="font-normal text-slate-500">
-              (Superkost Official Bot •
+              (Superkost Official Bot ·
             </span>
             <span className="inline-flex items-center gap-0.5 font-semibold text-emerald-700">
               <ShieldCheck className="size-3.5" /> Verified
@@ -216,7 +224,7 @@ export default function WhatsAppPage({
             />
           </div>
           <p className="mt-1 text-[10.5px] text-slate-400">
-            Sisa {remaining.toLocaleString("id-ID")} pesan · reset 1 Des 2026
+            Sisa {remaining.toLocaleString("id-ID")} pesan · reset 1 Jan 2027
           </p>
         </div>
       </section>
@@ -413,7 +421,7 @@ export default function WhatsAppPage({
 
           <div className="grid grid-cols-4 border-b border-[#E6E2D8]">
             {[
-              ["Total Pesan Hari Ini", outbox.length, "text-[#2B211A]"],
+              ["Total Pesan Hari Ini", propOutbox.length, "text-[#2B211A]"],
               ["Terkirim", delivered, "text-emerald-700"],
               ["Terbaca", read, "text-[#5C432C]"],
               ["Gagal", 0, "text-slate-400"],
@@ -477,7 +485,11 @@ export default function WhatsAppPage({
                     </td>
                     <td className="py-2.5 pr-3">
                       <span className="font-semibold text-slate-900">
-                        {m.room ? `Kamar ${m.room}` : "Semua Penghuni"}
+                        {m.room
+                          ? `Kamar ${m.room}`
+                          : m.name === "Owner"
+                            ? "Laporan Internal"
+                            : "Semua Penghuni"}
                       </span>{" "}
                       <span className="text-slate-500">({m.name})</span>
                     </td>
@@ -543,6 +555,7 @@ export default function WhatsAppPage({
         <BroadcastDialog
           recipients={occupied}
           remaining={remaining}
+          propertyName={propertyName}
           onClose={() => setBroadcast(false)}
           onSend={() => {
             const time = new Date()
@@ -556,6 +569,7 @@ export default function WhatsAppPage({
               rooms
                 .filter((r) => r.status !== "vacant")
                 .map((r) => ({
+                  propId,
                   time,
                   room: r.no,
                   name: shortName(r.tenant),
@@ -574,16 +588,18 @@ export default function WhatsAppPage({
 function BroadcastDialog({
   recipients,
   remaining,
+  propertyName,
   onClose,
   onSend,
 }: {
   recipients: number
   remaining: number
+  propertyName: string
   onClose: () => void
   onSend: () => void
 }) {
   const [text, setText] = useState(
-    "Info Penghuni: Akan ada pemeliharaan pompa air pada Sabtu, 8 Nov 2026 pukul 09:00–12:00 WIB. Mohon menampung air secukupnya. Terima kasih.",
+    "Info Penghuni: Akan ada pemeliharaan pompa air pada Minggu, 13 Des 2026 pukul 09:00–12:00 WIB. Mohon menampung air secukupnya. Terima kasih.",
   )
   const enough = remaining >= recipients
   useEffect(() => {
@@ -613,7 +629,7 @@ function BroadcastDialog({
               Broadcast Pengumuman Massal
             </h3>
             <p className="text-[11.5px] text-slate-500">
-              Dikirim ke {recipients} penghuni aktif · Kost Mulyorejo Asri
+              Dikirim ke {recipients} penghuni aktif · {propertyName}
             </p>
           </div>
           <button

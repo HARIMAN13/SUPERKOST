@@ -130,7 +130,7 @@ export default function DocumentModal({
       <>
         <Letterhead
           title="Berita Acara Serah Terima Kamar & Pengembalian Deposit"
-          no={`BA/2611/${dep.roomNo}`}
+          no={`BA/2612/${dep.roomNo}`}
         />
         <p className="mt-4 text-[12.5px] leading-relaxed text-slate-700">
           Pada hari ini, {fmtDate(dep.refundDate ?? TODAY)}, telah dilakukan
@@ -203,7 +203,7 @@ export default function DocumentModal({
       <>
         <Letterhead
           title={`Laporan Laba Rugi Operasional · ${PERIOD}`}
-          no={`LR/2611/${s.propId.slice(0, 3).toUpperCase()}`}
+          no={`LR/2612/${s.propId.slice(0, 3).toUpperCase()}`}
         />
         <p className="mt-4 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
           Pendapatan

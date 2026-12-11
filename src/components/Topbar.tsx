@@ -20,6 +20,8 @@ import {
   PanelLeftOpen,
   Maximize2,
   Minimize2,
+  HelpCircle,
+  Database,
 } from "lucide-react"
 import Link from "next/link"
 import { useRouter } from "next/navigation"
@@ -256,10 +258,10 @@ export default function Topbar() {
         <span>Ke Beranda</span>
       </Link>
 
-      {/* Global search — proper min-width so it never collapses or overlaps */}
+      {/* Global search — visible on lg+ so tablet (~768-1023px) never clips right controls */}
       <div
         ref={searchWrap}
-        className="relative min-w-[200px] max-w-[440px] flex-1 hidden md:block"
+        className="relative min-w-0 max-w-[380px] flex-1 hidden lg:block"
       >
         <Search className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
         <input
@@ -347,7 +349,37 @@ export default function Topbar() {
         )}
       </div>
 
-      <div className="ml-auto flex items-center gap-2 sm:gap-2.5 shrink-0">
+      <div className="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
+        {/* Live DB vs Demo Mode indicator */}
+        <button
+          type="button"
+          onClick={() => s.openModal({ type: "guide" })}
+          title="Lihat status koneksi & panduan uji coba"
+          className={`hidden sm:inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
+            s.isLiveDb
+              ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
+              : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
+          }`}
+        >
+          <Database className="size-3.5 shrink-0" />
+          <span className="hidden xl:inline">
+            {s.isLiveDb ? "Live DB (Supabase)" : "Mode Demo"}
+          </span>
+          <span className="xl:hidden">{s.isLiveDb ? "Live DB" : "Demo"}</span>
+        </button>
+
+        {/* Quick evaluation guide modal */}
+        <button
+          type="button"
+          onClick={() => s.openModal({ type: "guide" })}
+          title="Panduan Uji Coba & Akun Demo"
+          aria-label="Panduan Uji Coba"
+          className="flex h-10 items-center gap-1.5 rounded-lg border border-[#E6E2D8] px-2.5 text-[12px] font-semibold text-stone-600 hover:bg-[#FAF8F5] hover:text-[#5C432C] transition-colors shrink-0"
+        >
+          <HelpCircle className="size-4 text-[#5C432C]" />
+          <span className="hidden xl:inline">Panduan</span>
+        </button>
+
         {/* Fullscreen toggle button */}
         <button
           type="button"
@@ -458,8 +490,8 @@ export default function Topbar() {
             className="flex h-10 items-center gap-1.5 sm:gap-2 rounded-lg bg-[#5C432C] pl-2.5 sm:pl-3.5 pr-2 sm:pr-2.5 text-[12px] sm:text-[13px] font-semibold text-[#FAF8F5] hover:bg-[#483422] shrink-0 whitespace-nowrap"
           >
             <Plus className="size-4 shrink-0 text-[#C5A572]" strokeWidth={2.4} />
-            <span className="hidden sm:inline">Entri Transaksi Baru</span>
-            <span className="sm:hidden">Transaksi</span>
+            <span className="hidden xl:inline">Entri Transaksi Baru</span>
+            <span className="xl:hidden">Transaksi</span>
             <span className="ml-0.5 sm:ml-1 h-5 w-px bg-white/20" />
             <ChevronDown
               className={`size-3.5 sm:size-4 transition-transform ${

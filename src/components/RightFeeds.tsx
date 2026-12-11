@@ -94,7 +94,7 @@ export default function RightFeeds({
     .map(({ r, t }) => {
       const h = t.dueDay === today + 1 ? "H-1" : "H-3"
       const first = t.name.replace("Muhammad ", "").split(" ")[0]
-      const due = `${String(t.dueDay).padStart(2, "0")} Nov`
+      const due = `${String(t.dueDay).padStart(2, "0")} Des`
       return {
         room: r.no,
         name: t.name,
@@ -134,41 +134,51 @@ export default function RightFeeds({
           </p>
         ) : (
           <ul className="divide-y divide-[#E6E2D8]">
-            {queue.map((r, i) => (
-              <li key={r.no} className="flex gap-3 px-4 py-3">
-                <Receipt bank={banks[i % banks.length]} />
-                <div className="min-w-0 flex-1">
-                  <div className="flex items-start justify-between gap-2">
-                    <div className="min-w-0">
-                      <p className="truncate text-[12.5px] font-semibold text-[#2B211A]">
-                        {r.tenant}
-                      </p>
-                      <p className="text-[11px] text-stone-500">
-                        Kmr {r.no} · Diunggah {i === 0 ? "12 mnt" : "1 jam"}{" "}
-                        lalu
+            {queue.map((r) => {
+              const t = tenants.find((x) => x.id === r.tenantId)
+              const inv = invoices.find((x) => x.id === r.invoiceId)
+              const bankCode =
+                t?.bank === "Mandiri"
+                  ? "MDR"
+                  : t?.bank || banks[r.no % banks.length]
+              const uploadedLabel =
+                inv?.proof?.uploaded ??
+                (r.no % 2 === 0 ? "1 jam lalu" : "12 mnt lalu")
+              return (
+                <li key={r.no} className="flex gap-3 px-4 py-3">
+                  <Receipt bank={bankCode} />
+                  <div className="min-w-0 flex-1">
+                    <div className="flex items-start justify-between gap-2">
+                      <div className="min-w-0">
+                        <p className="truncate text-[12.5px] font-semibold text-[#2B211A]">
+                          {r.tenant}
+                        </p>
+                        <p className="text-[11px] text-stone-500">
+                          Kmr {r.no} · {uploadedLabel}
+                        </p>
+                      </div>
+                      <p className="text-[12.5px] font-bold text-[#2B211A] tabular-nums">
+                        {rupiah(r.price)}
                       </p>
                     </div>
-                    <p className="text-[12.5px] font-bold text-[#2B211A] tabular-nums">
-                      {rupiah(r.price)}
-                    </p>
+                    <div className="mt-2 flex gap-1.5">
+                      <button
+                        onClick={() => onReject(r.no)}
+                        className="h-7 flex-1 rounded-md border border-[#E6E2D8] text-[11.5px] font-semibold text-stone-600 hover:border-[#F43F5E]/40 hover:text-rose-600"
+                      >
+                        Tolak
+                      </button>
+                      <button
+                        onClick={() => onApprove(r.no)}
+                        className="h-7 flex-[1.6] rounded-md bg-[#10B981] text-[11.5px] font-semibold text-white hover:bg-[#059669]"
+                      >
+                        Setujui Lunas
+                      </button>
+                    </div>
                   </div>
-                  <div className="mt-2 flex gap-1.5">
-                    <button
-                      onClick={() => onReject(r.no)}
-                      className="h-7 flex-1 rounded-md border border-[#E6E2D8] text-[11.5px] font-semibold text-stone-600 hover:border-[#F43F5E]/40 hover:text-rose-600"
-                    >
-                      Tolak
-                    </button>
-                    <button
-                      onClick={() => onApprove(r.no)}
-                      className="h-7 flex-[1.6] rounded-md bg-[#10B981] text-[11.5px] font-semibold text-white hover:bg-[#059669]"
-                    >
-                      Setujui Lunas
-                    </button>
-                  </div>
-                </div>
-              </li>
-            ))}
+                </li>
+              )
+            })}
           </ul>
         )}
       </Widget>

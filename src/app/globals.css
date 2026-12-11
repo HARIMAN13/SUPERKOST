@@ -105,6 +105,14 @@
   padding-bottom: env(safe-area-inset-bottom, 16px);
 }
 
+/* Prevent double dropdown arrows on select.appearance-none */
+select.appearance-none {
+  -webkit-appearance: none;
+  -moz-appearance: none;
+  appearance: none;
+  background-image: none;
+}
+
 /* Official document print styling */
 @media print {
   body * {

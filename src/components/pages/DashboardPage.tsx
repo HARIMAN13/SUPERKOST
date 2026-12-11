@@ -22,7 +22,7 @@ export default function DashboardPage() {
             Master Cockpit
           </h1>
           <p className="text-[12px] sm:text-[12.5px] text-slate-500">
-            Rabu, {fmtDate(TODAY)} · Ringkasan operasional, keuangan & penghuni
+            Jumat, {fmtDate(TODAY)} · Ringkasan operasional, keuangan & penghuni
             secara real-time
           </p>
         </div>
