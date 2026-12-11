@@ -1,6 +1,7 @@
 // ---------- Shared primitives ----------
-export const TODAY = "2026-11-05"
-export const PERIOD = "November 2026"
+export const TODAY = "2026-12-11"
+export const PERIOD = "Desember 2026"
+export const NEXT_PERIOD = "Januari 2027"
 const MON = [
   "Jan",
   "Feb",
@@ -351,7 +352,7 @@ function seedProperty(c: Cfg, db: DB) {
           ? "verify"
           : "paid"
       db.invoices.push({
-        id: `INV/2611/${
+        id: `INV/2612/${
           c.id === "mulyorejo" ? "" : c.id.slice(0, 3).toUpperCase() + "-"
         }${no}`,
         propId: c.id,
@@ -362,7 +363,7 @@ function seedProperty(c: Cfg, db: DB) {
         status,
         overdueDays: od || undefined,
         paidOn:
-          status === "paid" ? iso(2026, 11, 1 + ((no * 3) % 5)) : undefined,
+          status === "paid" ? iso(2026, 12, 1 + ((no * 3) % 9)) : undefined,
         method:
           status === "paid"
             ? no % 4 === 0
@@ -374,7 +375,7 @@ function seedProperty(c: Cfg, db: DB) {
             ? {
                 uploaded: "Hari ini, 08:30 WIB",
                 txTime: "08:27",
-                ref: `26110${no}0001`,
+                ref: `26120${no}0001`,
               }
             : undefined,
       })
@@ -487,22 +488,22 @@ export function createSeed(): DB {
   db.deposits.find((d) => d.id === "dep-mulyorejo-t204")!.date = "2026-01-15"
   const inv = (no: number) =>
     db.invoices.find((i) => i.propId === "mulyorejo" && i.roomNo === no)!
-  Object.assign(inv(101), { paidOn: "2026-11-10", method: "Transfer BCA" })
-  Object.assign(inv(102), { paidOn: "2026-11-08", method: "Transfer BCA" })
+  Object.assign(inv(101), { paidOn: "2026-12-03", method: "Transfer BCA" })
+  Object.assign(inv(102), { paidOn: "2026-12-05", method: "Transfer BCA" })
   inv(105).proof = {
     uploaded: "Hari ini, 10:45 WIB",
     txTime: "10:42",
-    ref: "2611050421987",
+    ref: "2612050421987",
   }
   inv(209).proof = {
     uploaded: "Hari ini, 09:12 WIB",
     txTime: "09:08",
-    ref: "2611050316544",
+    ref: "2612050316544",
   }
   db.deposits.find((d) => d.id === "dep-mulyorejo-t308")!.status = "dispute"
-  db.units.mulyorejo.find((u) => u.room === 204)!.last = "2026-05-10"
-  db.units.mulyorejo.find((u) => u.room === 105)!.last = "2026-06-15"
-  db.units.mulyorejo.find((u) => u.room === 101)!.last = "2026-09-15"
+  db.units.mulyorejo.find((u) => u.room === 204)!.last = "2026-06-10"
+  db.units.mulyorejo.find((u) => u.room === 105)!.last = "2026-06-25"
+  db.units.mulyorejo.find((u) => u.room === 101)!.last = "2026-10-15"
   Object.assign(db.units.mulyorejo.find((u) => u.room === 204)!, {
     brand: "Daikin",
     pk: "1/2 PK",
@@ -518,8 +519,8 @@ export function createSeed(): DB {
 
   // Past tenants whose deposits were already settled (rooms 110 & 305 are now vacant).
   for (const [no, name, ded, date] of [
-    [110, "Kevin Wijaya", 0, "2026-10-28"],
-    [305, "Yudha Pratama", 150_000, "2026-10-12"],
+    [110, "Kevin Wijaya", 0, "2026-11-28"],
+    [305, "Yudha Pratama", 150_000, "2026-12-02"],
   ] as const) {
     const id = `mulyorejo-old${no}`
     db.tenants.push({
@@ -567,29 +568,29 @@ export function createSeed(): DB {
       }),
     )
   exp("mulyorejo", [
-    ["2026-11-01", "Gaji", "Gaji Staf Penjaga (Pak Darto)", 2_500_000],
-    ["2026-11-02", "Air", "Tagihan Air PAM Oktober", 650_000],
-    ["2026-11-02", "Internet", "Wi-Fi IndiHome 100 Mbps", 300_000],
-    ["2026-11-03", "Servis AC", "Cuci AC Kamar 203", 150_000],
-    ["2026-11-03", "Servis AC", "Cuci AC Kamar 306", 150_000],
-    ["2026-11-04", "Servis AC", "Cuci AC Kamar 107", 150_000],
-    ["2026-11-05", "Kebersihan", "Iuran Sampah RT", 100_000],
-    ["2026-11-05", "Listrik", "Token Listrik Pompa Air", 250_000],
+    ["2026-12-01", "Gaji", "Gaji Staf Penjaga (Pak Darto)", 2_500_000],
+    ["2026-12-02", "Air", "Tagihan Air PAM November", 650_000],
+    ["2026-12-03", "Internet", "Wi-Fi IndiHome 100 Mbps", 300_000],
+    ["2026-12-04", "Servis AC", "Cuci AC Kamar 203", 150_000],
+    ["2026-12-05", "Servis AC", "Cuci AC Kamar 306", 150_000],
+    ["2026-12-06", "Servis AC", "Cuci AC Kamar 107", 150_000],
+    ["2026-12-08", "Kebersihan", "Iuran Sampah RT", 100_000],
+    ["2026-12-10", "Listrik", "Token Listrik Pompa Air", 250_000],
   ])
   exp("dharmawangsa", [
-    ["2026-11-01", "Gaji", "Gaji Staf Penjaga", 1_500_000],
-    ["2026-11-02", "Air", "Tagihan Air PAM Oktober", 400_000],
-    ["2026-11-02", "Internet", "Wi-Fi 50 Mbps", 250_000],
-    ["2026-11-04", "Servis AC", "Cuci AC Kamar 102", 150_000],
-    ["2026-11-05", "Listrik", "Token Listrik Pompa Air", 200_000],
+    ["2026-12-01", "Gaji", "Gaji Staf Penjaga", 1_500_000],
+    ["2026-12-02", "Air", "Tagihan Air PAM November", 400_000],
+    ["2026-12-03", "Internet", "Wi-Fi 50 Mbps", 250_000],
+    ["2026-12-05", "Servis AC", "Cuci AC Kamar 102", 150_000],
+    ["2026-12-10", "Listrik", "Token Listrik Pompa Air", 200_000],
   ])
   exp("sukolilo", [
-    ["2026-11-01", "Gaji", "Gaji 3 Staf Penjaga & Kebersihan", 7_500_000],
-    ["2026-11-02", "Air", "Tagihan Air PAM Oktober", 3_400_000],
-    ["2026-11-02", "Internet", "Dedicated Internet 300 Mbps", 1_500_000],
-    ["2026-11-03", "Servis AC", "Cuci AC 6 Unit Lantai 1", 900_000],
-    ["2026-11-04", "Kebersihan", "Iuran Sampah & Kebersihan", 400_000],
-    ["2026-11-05", "Listrik", "Token Listrik Pompa & Lift", 1_200_000],
+    ["2026-12-01", "Gaji", "Gaji 3 Staf Penjaga & Kebersihan", 7_500_000],
+    ["2026-12-02", "Air", "Tagihan Air PAM November", 3_400_000],
+    ["2026-12-03", "Internet", "Dedicated Internet 300 Mbps", 1_500_000],
+    ["2026-12-04", "Servis AC", "Cuci AC 6 Unit Lantai 1", 900_000],
+    ["2026-12-06", "Kebersihan", "Iuran Sampah & Kebersihan", 400_000],
+    ["2026-12-10", "Listrik", "Token Listrik Pompa & Lift", 1_200_000],
   ])
   return db
 }

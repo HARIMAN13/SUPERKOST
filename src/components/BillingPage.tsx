@@ -23,7 +23,7 @@ import {
   Download,
 } from "lucide-react"
 import { useEffect, useMemo, useState } from "react"
-import { rupiah, fmtDate, PERIOD, type Room } from "@/lib/data"
+import { rupiah, fmtDate, PERIOD, NEXT_PERIOD, type Room } from "@/lib/data"
 import { useStore } from "@/store/store"
 import { downloadCsv } from "@/lib/lib"
 
@@ -60,9 +60,7 @@ export default function BillingPage({
   const store = useStore()
   const firstVerify = rooms.find((r) => r.status === "verify")?.no ?? null
   const [selected, setSelected] = useState<number | null>(firstVerify)
-  const [checked, setChecked] = useState<Set<number>>(
-    new Set(firstVerify ? [firstVerify] : []),
-  )
+  const [checked, setChecked] = useState<Set<number>>(new Set())
   const [generating, setGenerating] = useState(false)
 
   const count = (s: Filter) =>
@@ -119,7 +117,7 @@ export default function BillingPage({
         <div>
           <p className="text-[11.5px] font-medium text-slate-500">
             Tagihan & Mesin Invoice <span className="text-slate-300">/</span>{" "}
-            Periode November 2026
+            Periode {PERIOD}
           </p>
           <h1 className="mt-0.5 font-display text-[19px] sm:text-[21px] font-bold tracking-tight text-[#2B211A]">
             Manajemen Tagihan & Rekonsiliasi Kas Sewa
@@ -129,7 +127,7 @@ export default function BillingPage({
           <button
             onClick={() => {
               downloadCsv(
-                `Ledger-Tagihan-${store.property.name.replace(/\s+/g, "-")}-November-2026.csv`,
+                `Ledger-Tagihan-${store.property.name.replace(/\s+/g, "-")}-Desember-2026.csv`,
                 [
                   [
                     "No. Invoice",
@@ -160,7 +158,7 @@ export default function BillingPage({
                   }),
                 ],
               )
-              notify("Ledger November 2026 diunduh (.csv, kompatibel Excel)")
+              notify(`Ledger ${PERIOD} diunduh (.csv, kompatibel Excel)`)
             }}
             className="flex h-10 items-center gap-2 rounded-lg border border-[#E6E2D8] bg-white px-3.5 text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"
           >
@@ -179,7 +177,7 @@ export default function BillingPage({
             {generating
               ? "Membuat Tagihan…"
               : store.nextGenerated
-                ? `Tagihan Desember Terjadwal (${invoices.length})`
+                ? `Tagihan ${NEXT_PERIOD.split(" ")[0]} Terjadwal (${invoices.length})`
                 : "Generate Tagihan Otomatis Bulan Depan"}
           </button>
         </div>
@@ -189,7 +187,7 @@ export default function BillingPage({
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-[#E6E2D8] overflow-hidden rounded-xl border border-[#E6E2D8] bg-white">
         {[
           {
-            label: "Total Tagihan November",
+            label: `Total Tagihan ${PERIOD.split(" ")[0]}`,
             v: rupiah(total),
             sub: `${invoices.length} invoice terbit`,
             c: "text-[#2B211A]",
@@ -308,7 +306,7 @@ export default function BillingPage({
                       type: "doc",
                       doc: { kind: "receipt", invoiceId: paid[0].invoiceId! },
                     })
-                  downloadCsv(`Rekap-Kuitansi-November-2026.csv`, [
+                  downloadCsv(`Rekap-Kuitansi-Desember-2026.csv`, [
                     [
                       "No. Invoice",
                       "Kamar",
@@ -401,7 +399,7 @@ export default function BillingPage({
                         </p>
                       </td>
                       <td className="py-2.5 pr-2 text-slate-600">
-                        November 2026
+                        {PERIOD}
                       </td>
                       <td className="py-2.5 pr-4 text-right font-semibold text-slate-900 tabular-nums">
                         {rupiah(r.price)}
@@ -442,7 +440,7 @@ export default function BillingPage({
                             }
                             className="inline-flex h-7 items-center gap-1 rounded-md border border-[#E6E2D8] px-2.5 text-[11.5px] font-semibold text-slate-600 hover:bg-white hover:text-slate-900"
                           >
-                            <FileDown className="size-3.5" /> Kuitansi PDF
+                            <FileDown className="size-3.5" /> Cetak / Simpan PDF
                           </button>
                         )}
                       </td>
@@ -581,7 +579,7 @@ function Inspector({
   const rc = inv?.proof ?? {
     uploaded: "Hari ini, 08:30 WIB",
     txTime: "08:27",
-    ref: `26110${room.no}0001`,
+    ref: `26120${room.no}0001`,
   }
   const amount = room.price
 
@@ -622,12 +620,12 @@ function Inspector({
               {rupiah(room.price)}
             </p>
             <p className="text-[11.5px] text-slate-500">
-              Sewa Kamar {room.no} ({room.type}) · November 2026
+              Sewa Kamar {room.no} ({room.type}) · {PERIOD}
             </p>
             <dl className="mt-3 space-y-1.5 border-t border-dashed border-[#E6E2D8] pt-3 text-[12px]">
               {[
                 ["Penghuni", room.tenant],
-                ["Jatuh tempo", "10 Nov 2026"],
+                ["Jatuh tempo", "12 Des 2026"],
                 ["Metode", paid ? (inv?.method ?? "Transfer") : "—"],
                 ["Kuitansi", paid ? "Terbit otomatis" : "Belum terbit"],
               ].map(([k, v]) => (
@@ -659,7 +657,7 @@ function Inspector({
               }
               className="flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-[#E6E2D8] text-[12.5px] font-semibold text-slate-700 hover:bg-slate-50"
             >
-              <FileDown className="size-4" /> Unduh Kuitansi PDF
+              <FileDown className="size-4" /> Cetak / Simpan PDF Kuitansi
             </button>
           ) : (
             <button
@@ -742,7 +740,7 @@ function Inspector({
             <div style={{ zoom }} className="shrink-0">
               <BcaReceipt
                 amount={amount}
-                berita={`Sewa Kmr ${room.no} ${firstName(room.tenant)} Nov`}
+                berita={`Sewa Kmr ${room.no} ${firstName(room.tenant)} Des`}
                 time={rc.txTime}
                 refNo={rc.ref}
               />
@@ -842,7 +840,7 @@ function BcaReceipt({
     ["Transfer Ke", "1234567890"],
     ["Nama Penerima", "SUPERKOST MAULANA"],
     ["Berita", berita],
-    ["Tanggal", `05/11/2026 ${time}:18`],
+    ["Tanggal", `11/12/2026 ${time}:18`],
     ["No. Referensi", refNo],
   ]
   return (

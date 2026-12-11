@@ -30,7 +30,7 @@ export default function TicketModal({
   const vendorFor = (c: TicketCategory) =>
     VENDORS.find((v) => v.categories.includes(c))?.name ?? VENDORS[0].name
   const [vendor, setVendor] = useState(vendorFor(cat))
-  const [date, setDate] = useState("2026-11-07")
+  const [date, setDate] = useState(TODAY)
   const [cost, setCost] = useState(DEFAULT_COST[cat])
   const [note, setNote] = useState("")
   const [photo, setPhoto] = useState("")

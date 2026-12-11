@@ -1,6 +1,8 @@
 "use client";
 
-import { useCallback } from "react";
+import { useCallback, useState } from "react"
+import Link from "next/link"
+import { BookOpen, Database, X } from "lucide-react"
 import { StoreProvider, useStore } from "@/store/store";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
@@ -22,6 +24,7 @@ import PaymentModal from "./modals/PaymentModal";
 import TicketModal from "./modals/TicketModal";
 import RoomActionModal from "./modals/RoomActionModal";
 import DocumentModal from "./modals/DocumentModal";
+import DemoGuideModal from "./modals/DemoGuideModal";
 import { rupiah } from "@/lib/data";
 
 function Shell() {
@@ -37,6 +40,7 @@ function Shell() {
     [openCheckout]
   );
   const closeModal = useCallback(() => openModal(null), [openModal]);
+  const [bannerDismissed, setBannerDismissed] = useState(false);
   const m = s.modal;
 
   const page = {
@@ -56,7 +60,15 @@ function Shell() {
     finance: <FinancePage />,
     maintenance: <MaintenancePage />,
     staff: <StaffPage />,
-    whatsapp: <WhatsAppPage wa={s.wa} rooms={s.rooms} notify={s.notify} />,
+    whatsapp: (
+      <WhatsAppPage
+        wa={s.wa}
+        rooms={s.rooms}
+        propId={s.propId}
+        propertyName={s.property.name}
+        notify={s.notify}
+      />
+    ),
   }[s.page];
 
   return (
@@ -80,6 +92,39 @@ function Shell() {
         }`}
       >
         <Topbar />
+        {!s.isLiveDb && !bannerDismissed && (
+          <div className="border-b border-amber-200/80 bg-amber-50/90 px-3 sm:px-6 py-2 text-[11.5px] text-amber-950">
+            <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2">
+              <span className="inline-flex items-center gap-1.5 font-semibold text-amber-800">
+                <Database className="size-3.5 shrink-0" /> Mode Demo Interaktif:
+              </span>
+              <span className="text-amber-900/90">
+                Data contoh lokal (reset otomatis saat reload). Untuk penyimpanan permanen ke <b>Supabase</b>, masuk lewat{" "}
+                <Link href="/login" className="font-bold underline hover:text-[#5C432C]">
+                  Login Akun Demo
+                </Link>
+                .
+              </span>
+              <div className="ml-auto flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => s.openModal({ type: "guide" })}
+                  className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#5C432C] hover:bg-amber-100/60"
+                >
+                  <BookOpen className="size-3" /> Panduan Evaluasi
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setBannerDismissed(true)}
+                  aria-label="Tutup banner info"
+                  className="rounded p-0.5 text-amber-700 hover:bg-amber-200/50"
+                >
+                  <X className="size-3.5" />
+                </button>
+              </div>
+            </div>
+          </div>
+        )}
         <main
           key={`${s.page}-${s.propId}`}
           className="p-3 sm:p-6 flex-1 max-w-[1600px] w-full mx-auto animate-fade-in"
@@ -146,6 +191,7 @@ function Shell() {
         <RoomActionModal kind={m.kind} roomNo={m.roomNo} onClose={closeModal} />
       )}
       {m?.type === "doc" && <DocumentModal doc={m.doc} onClose={closeModal} />}
+      {m?.type === "guide" && <DemoGuideModal onClose={closeModal} />}
 
       {/* Toast notification */}
       {s.toast && (

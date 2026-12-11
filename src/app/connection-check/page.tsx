@@ -121,7 +121,7 @@ export default function ConnectionCheckPage() {
             {properties.length ? <ul className="mt-2 list-inside list-disc text-sm">{properties.map((p) => <li key={p.id}>{p.name} <span className="text-slate-500">({p.slug}, {p.id})</span></li>)}</ul> : <p className="mt-2 text-sm text-slate-600">Tidak ada property terlihat. Pastikan seed berhasil dan akun ini pemilik/anggota property.</p>}
           </div>
         )}
-        <p className="mt-8 text-xs text-slate-500">Halaman ini menguji Auth dan SELECT melalui publishable key serta RLS. Dashboard utama masih memakai data mock.</p>
+        <p className="mt-8 text-xs text-slate-500">Halaman ini menguji Auth dan SELECT melalui publishable key serta RLS. Di <code className="font-mono">/app</code>, pengguna terautentikasi menggunakan data live Supabase sedangkan Mode Tamu memakai data demo.</p>
       </div>
     </main>
   );

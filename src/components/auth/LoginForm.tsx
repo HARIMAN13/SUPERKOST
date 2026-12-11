@@ -31,7 +31,7 @@ export default function LoginForm() {
       setPassword("Superkost2026!");
     } else {
       setEmail("darto.staf@superkost.id");
-      setPassword("");
+      setPassword("Superkost2026!");
     }
   };
 
@@ -235,13 +235,24 @@ export default function LoginForm() {
           </form>
 
           {/* Direct Demo Bypass */}
-          <div className="mt-6 pt-5 border-t border-stone-100">
+          <div className="mt-6 pt-5 border-t border-stone-100 space-y-3">
+            <div className="rounded-xl border border-[#E2D3C1] bg-[#FAF8F5] p-3 text-[11px] text-stone-600">
+              <p className="font-bold text-[#2B211A]">
+                Akun Demo Live Database (Supabase):
+              </p>
+              <p className="mt-0.5">
+                • <b>Owner:</b> <span className="font-mono">maulana@superkost.id</span> / <span className="font-mono">Superkost2026!</span>
+              </p>
+              <p>
+                • <b>Staf:</b> <span className="font-mono">darto.staf@superkost.id</span> / <span className="font-mono">Superkost2026!</span>
+              </p>
+            </div>
             <Link
               href="/app"
               className="w-full inline-flex items-center justify-center gap-1.5 rounded-lg border border-stone-200 bg-[#FAF8F5] py-2.5 text-xs font-semibold text-[#2B211A] hover:bg-stone-100 transition-colors"
             >
               <UserCheck className="size-3.5 text-[#5C432C]" />
-              <span>Masuk Langsung Sebagai Mode Tamu (Live Demo)</span>
+              <span>Masuk Langsung Sebagai Mode Tamu (Demo Tanpa Login)</span>
             </Link>
           </div>
 

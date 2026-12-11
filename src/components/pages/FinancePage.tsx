@@ -16,6 +16,7 @@ import {
   Wifi,
   Trash,
   Tag,
+  ChevronDown,
 } from "lucide-react"
 import { useState } from "react"
 import { useStore } from "@/store/store"
@@ -63,11 +64,11 @@ const CAT_COLOR: Record<ExpenseCategory, string> = {
 }
 // Archived months (Jun–Okt) shown relative to the live month for the trend chart.
 const HISTORY = [
-  ["Jun", 0.93, 0.92],
-  ["Jul", 0.96, 0.97],
-  ["Agu", 0.98, 0.89],
-  ["Sep", 1.01, 1.08],
-  ["Okt", 0.99, 0.94],
+  ["Jul", 0.93, 0.92],
+  ["Agu", 0.96, 0.97],
+  ["Sep", 0.98, 0.89],
+  ["Okt", 1.01, 1.08],
+  ["Nov", 0.99, 0.94],
 ] as const
 
 export default function FinancePage() {
@@ -91,7 +92,7 @@ export default function FinancePage() {
 
   const exportExcel = () => {
     downloadCsv(
-      `Laporan-Keuangan-${s.property.name.replace(/\s+/g, "-")}-November-2026.csv`,
+      `Laporan-Keuangan-${s.property.name.replace(/\s+/g, "-")}-Desember-2026.csv`,
       [
         ["LAPORAN KEUANGAN", s.property.name, PERIOD],
         [],
@@ -111,7 +112,7 @@ export default function FinancePage() {
         ]),
       ],
     )
-    s.notify("Laporan November 2026 diunduh (.csv, buka dengan Excel)")
+    s.notify(`Laporan ${PERIOD} diunduh (.csv, buka dengan Excel)`)
   }
 
   const max = Math.max(
@@ -131,16 +132,17 @@ export default function FinancePage() {
               <CalendarDays className="pointer-events-none absolute left-3 top-1/2 size-4 -translate-y-1/2 text-slate-400" />
               <select
                 className="h-10 appearance-none rounded-lg border border-[#E6E2D8] bg-white pl-9 pr-8 text-[12.5px] font-semibold text-slate-800 outline-none focus:border-[#5C432C]"
-                defaultValue="nov"
+                defaultValue="des"
               >
-                <option value="nov">November 2026</option>
+                <option value="des">Desember 2026</option>
+                <option disabled>Nov 2026 · arsip</option>
                 <option disabled>Okt 2026 · arsip</option>
-                <option disabled>Sep 2026 · arsip</option>
               </select>
+              <ChevronDown className="pointer-events-none absolute right-2.5 top-1/2 size-4 -translate-y-1/2 text-stone-400" />
             </div>
             <Btn variant="secondary" className="h-10" onClick={exportExcel}>
               <Download className="size-4 text-emerald-600" /> Ekspor Laporan
-              Excel
+              (.csv)
             </Btn>
             <Btn
               variant="secondary"
@@ -149,7 +151,7 @@ export default function FinancePage() {
                 s.openModal({ type: "doc", doc: { kind: "report" } })
               }
             >
-              <FileText className="size-4 text-rose-500" /> Unduh Ringkasan PDF
+              <FileText className="size-4 text-rose-500" /> Cetak / Simpan PDF
             </Btn>
           </>
         }
@@ -519,7 +521,7 @@ function ExpenseModal({ onClose }: { onClose: () => void }) {
             type="date"
             value={date}
             max={TODAY}
-            min="2026-11-01"
+            min="2026-12-01"
             onChange={(e) => setDate(e.target.value)}
             className={inputCls}
           />
