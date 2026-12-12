@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react"
 import { supabase } from "@/lib/supabase"
+import { isTruePlatformAdmin } from "@/lib/auth-policy"
 import type { User } from "@supabase/supabase-js"
 import {
   createSeed,
@@ -1327,12 +1328,11 @@ function useStoreValue() {
     return list.slice(0, 6)
   }, [invoices, tickets, expenses, tasks, db.tenants])
 
-  const activeEmail = (userProfile?.email || currentUser?.email || "").toLowerCase()
-  const isPlatformAdmin =
-    Boolean(userProfile?.is_platform_admin) &&
-    activeEmail !== "maulana@superkost.id" &&
-    activeEmail !== "pemula@superkost.id" &&
-    activeEmail !== "darto.staf@superkost.id"
+  const activeEmail = userProfile?.email || currentUser?.email || ""
+  const isPlatformAdmin = isTruePlatformAdmin(
+    activeEmail,
+    userProfile?.is_platform_admin,
+  )
   const isStaff = userRole === "staff"
   const isLiveDb = Boolean(supabase && currentUser && activePropertyUuid)
   const needsOnboarding = Boolean(

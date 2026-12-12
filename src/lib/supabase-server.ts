@@ -1,25 +1,12 @@
 import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
 
+export { isTruePlatformAdmin } from "@/lib/auth-policy";
+
 const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
 const supabaseAnonKey =
   process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
   process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
-
-const NON_ADMIN_DEMO_EMAILS = new Set([
-  "maulana@superkost.id",
-  "pemula@superkost.id",
-  "darto.staf@superkost.id",
-]);
-
-export function isTruePlatformAdmin(
-  email: string | null | undefined,
-  flag: boolean | null | undefined,
-): boolean {
-  if (!flag) return false;
-  const clean = (email || "").trim().toLowerCase();
-  return Boolean(clean) && !NON_ADMIN_DEMO_EMAILS.has(clean);
-}
 
 export function extractBearerToken(request: Request): string | null {
   const authHeader = request.headers.get("authorization") || "";

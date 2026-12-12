@@ -10,6 +10,7 @@ import {
   ClipboardCheck,
   MessageSquareText,
   Home,
+  LogIn,
   LogOut,
   PanelLeftClose,
   Lock,
@@ -19,6 +20,7 @@ import {
 import Link from "next/link"
 import { useRouter } from "next/navigation"
 import { useStore, type Page, type FinanceTab } from "@/store/store"
+import BrandLogo from "@/components/BrandLogo"
 
 export default function Sidebar() {
   const router = useRouter()
@@ -120,10 +122,7 @@ export default function Sidebar() {
     >
       <div className="flex h-[68px] items-center justify-between border-b border-[#E4DDD0] px-4">
         <Link href="/" className="flex items-center">
-          <span className="font-display text-[17px] font-bold tracking-[-0.04em] text-[#2B211A]">
-            SUPERKOST
-          </span>
-          <span className="ml-1 size-1.5 rounded-full bg-[#8A623E]" />
+          <BrandLogo size="sm" />
         </Link>
         <button
           type="button"
@@ -210,17 +209,27 @@ export default function Sidebar() {
             <Home className="size-3.5 shrink-0 text-[#8C7A68]" />
             <span>Ke Halaman Depan</span>
           </Link>
-          <button
-            type="button"
-            onClick={async () => {
-              await s.signOut()
-              router.push("/login")
-            }}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] font-medium text-rose-700 hover:bg-rose-500/10 transition-colors"
-          >
-            <LogOut className="size-3.5 shrink-0 text-rose-600" />
-            <span>Keluar Akun</span>
-          </button>
+          {s.isLiveDb ? (
+            <button
+              type="button"
+              onClick={async () => {
+                await s.signOut()
+                router.push("/login")
+              }}
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] font-medium text-rose-700 hover:bg-rose-500/10 transition-colors"
+            >
+              <LogOut className="size-3.5 shrink-0 text-rose-600" />
+              <span>Keluar Akun</span>
+            </button>
+          ) : (
+            <Link
+              href="/login"
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] font-semibold text-[#5C432C] bg-[#EAE3D7]/60 hover:bg-[#E7E0D3] transition-colors"
+            >
+              <LogIn className="size-3.5 shrink-0 text-[#8A623E]" />
+              <span>Masuk Akun Cloud</span>
+            </Link>
+          )}
         </div>
       </div>
     </aside>

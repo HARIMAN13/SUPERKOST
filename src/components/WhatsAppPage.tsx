@@ -418,7 +418,7 @@ export default function WhatsAppPage({
               Antrean Pesan Terkirim Hari Ini (Outbox)
             </h2>
             <span className="flex items-center gap-1 rounded-full bg-[#10B981]/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700">
-              <Radio className="size-3" /> {store.isLiveDb ? "Live DB" : "Sandbox"}
+              <Radio className="size-3" /> {store.isLiveDb ? "Tersinkron" : "Sandbox"}
             </span>
             <button
               onClick={() => setBroadcast(true)}
@@ -435,13 +435,13 @@ export default function WhatsAppPage({
               ["Total Pesan Hari Ini", propOutbox.length, "text-[#2B211A]"],
               ["Terkirim", delivered, "text-emerald-700"],
               ["Terbaca", read, "text-[#5C432C]"],
-              ["Gagal", 0, "text-slate-400"],
+              ["Gagal", 0, "text-stone-400"],
             ].map(([l, v, c], i) => (
               <div
                 key={l as string}
                 className={`px-4 py-2 ${i ? "border-l border-[#E6E2D8]" : ""}`}
               >
-                <p className="text-[10.5px] text-slate-500">{l}</p>
+                <p className="text-[10.5px] text-stone-500">{l}</p>
                 <p
                   className={`font-display text-[16px] font-bold tabular-nums ${c}`}
                 >
@@ -452,9 +452,9 @@ export default function WhatsAppPage({
           </div>
 
           <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-2">
-            <p className="text-[11.5px] text-slate-500">
+            <p className="text-[11.5px] text-stone-500">
               Read rate{" "}
-              <b className="font-semibold text-slate-800">
+              <b className="font-semibold text-[#2B211A]">
                 {Math.round((read / Math.max(1, delivered)) * 100)}%
               </b>{" "}
               · rata-rata dibaca 14 menit

@@ -14,12 +14,8 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
-
-const NON_ADMIN_DEMO_EMAILS = new Set([
-  "maulana@superkost.id",
-  "pemula@superkost.id",
-  "darto.staf@superkost.id",
-]);
+import { resolvePostLoginPath } from "@/lib/auth-policy";
+import BrandLogo from "@/components/BrandLogo";
 
 export default function LoginForm() {
   const router = useRouter();
@@ -108,18 +104,13 @@ export default function LoginForm() {
           .eq("id", authRes.user.id)
           .single();
 
-        const cleanEmail = (authRes.user.email || "").trim().toLowerCase();
-        const isTrueAdmin =
-          Boolean(prof?.is_platform_admin) && !NON_ADMIN_DEMO_EMAILS.has(cleanEmail);
-
-        if (isTrueAdmin) {
-          router.push("/admin");
-          return;
-        }
-        if (prof?.role === "staff") {
-          router.push("/app?page=staff");
-          return;
-        }
+        const target = resolvePostLoginPath(
+          prof?.role,
+          authRes.user.email,
+          prof?.is_platform_admin,
+        );
+        router.push(target);
+        return;
       }
 
       router.push("/app");
@@ -143,10 +134,7 @@ export default function LoginForm() {
 
         <div className="relative z-10 flex items-center justify-between">
           <Link href="/" className="inline-flex items-center">
-            <span className="font-display text-2xl font-bold tracking-[-0.04em] text-white">
-              SUPERKOST
-            </span>
-            <span className="ml-1 size-2 rounded-full bg-[#C5A572]" />
+            <BrandLogo size="md" theme="dark" />
           </Link>
           <span className="rounded-full border border-[#C5A572]/40 bg-[#423020]/80 px-3 py-1 text-[11px] font-semibold text-[#E6C99B]">
             Supabase Auth + RLS
@@ -204,17 +192,12 @@ export default function LoginForm() {
               href="/"
               className="text-xs font-semibold text-stone-600 hover:text-[#2B211A] transition-colors inline-flex items-center gap-1"
             >
-              ← Kembali ke Beranda Superkost
+              ← Kembali ke Beranda SUPERKOST
             </Link>
           </div>
 
           <div className="text-center">
-            <div className="inline-flex items-center">
-              <span className="font-display text-3xl font-bold tracking-[-0.04em] text-[#2B211A]">
-                SUPERKOST
-              </span>
-              <span className="ml-1 size-2 rounded-full bg-[#9A7B4F]" />
-            </div>
+            <BrandLogo size="lg" className="justify-center" />
             <h2 className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-[#2B211A]">
               Masuk ke Akun Anda
             </h2>

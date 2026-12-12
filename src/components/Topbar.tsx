@@ -83,7 +83,7 @@ export default function Topbar() {
   useOutside(userRef, () => open === "user" && close())
 
   const displayName = s.userProfile?.full_name || (s.userRole === "staff" ? "Pak Darto" : "Muhamad Maulana")
-  const displayEmail = s.currentUser?.email || (s.userRole === "staff" ? "darto.staf@superkost.id" : "maulana@superkost.id")
+  const displayEmail = s.isLiveDb ? s.currentUser?.email || "" : "Mode Sandbox Lokal"
   const roleLabel = s.userProfile?.role === "staff" || s.userRole === "staff" ? "Penjaga Kost (Staf)" : "Owner / Manager"
   const userInitials = displayName
     .split(" ")

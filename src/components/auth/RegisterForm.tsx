@@ -11,7 +11,6 @@ import {
   User,
   Phone,
   Mail,
-  Lock,
   DoorOpen,
   MapPin,
   AlertCircle,
@@ -21,6 +20,7 @@ import {
   CreditCard,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import BrandLogo from "@/components/BrandLogo";
 import type { BillingCycle, KosType, OnboardingPayload } from "@/services/onboarding.service";
 
 export default function RegisterForm() {
@@ -28,6 +28,7 @@ export default function RegisterForm() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [isLoading, setIsLoading] = useState(false);
   const [showPass, setShowPass] = useState(false);
+  const [showConfirmPass, setShowConfirmPass] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [registrationSuccess, setRegistrationSuccess] = useState<string | null>(null);
 
@@ -272,17 +273,12 @@ export default function RegisterForm() {
               href="/"
               className="text-xs font-semibold text-stone-600 hover:text-[#2B211A] transition-colors inline-flex items-center gap-1"
             >
-              ← Kembali ke Beranda Superkost
+              ← Kembali ke Beranda SUPERKOST
             </Link>
           </div>
 
           <div className="text-center">
-            <div className="inline-flex items-center">
-              <span className="font-display text-3xl font-bold tracking-[-0.04em] text-[#2B211A]">
-                SUPERKOST
-              </span>
-              <span className="ml-1 size-2 rounded-full bg-[#9A7B4F]" />
-            </div>
+            <BrandLogo size="lg" className="justify-center" />
             <h2 className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-[#2B211A]">
               Daftar Akun Pemilik Kos Baru
             </h2>
@@ -452,14 +448,25 @@ export default function RegisterForm() {
                         <div className="relative">
                           <input
                             name="confirmPassword"
-                            type={showPass ? "text" : "password"}
+                            type={showConfirmPass ? "text" : "password"}
                             required
                             value={formData.confirmPassword}
                             onChange={handleChange}
                             placeholder="Ulangi kata sandi"
                             className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 pr-9 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C]"
                           />
-                          <Lock className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          <button
+                            type="button"
+                            onClick={() => setShowConfirmPass(!showConfirmPass)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
+                            aria-label="Tampilkan konfirmasi kata sandi"
+                          >
+                            {showConfirmPass ? (
+                              <EyeOff className="size-4" />
+                            ) : (
+                              <Eye className="size-4" />
+                            )}
+                          </button>
                         </div>
                       </div>
                     </div>

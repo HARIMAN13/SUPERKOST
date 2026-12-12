@@ -14,6 +14,19 @@ export async function POST(request: Request) {
     );
   }
 
+  const { data: profile } = await auth.client
+    .from("profiles")
+    .select("role")
+    .eq("id", auth.user.id)
+    .single();
+
+  if (profile?.role === "staff") {
+    return NextResponse.json(
+      { ok: false, error: "Akun staf tidak dapat membuat properti kos baru." },
+      { status: 403 },
+    );
+  }
+
   let body: OnboardingPayload;
   try {
     body = (await request.json()) as OnboardingPayload;
@@ -27,6 +40,14 @@ export async function POST(request: Request) {
   if (!body?.propertyName?.trim()) {
     return NextResponse.json(
       { ok: false, error: "Nama rumah kos wajib diisi." },
+      { status: 400 },
+    );
+  }
+
+  const roomsNum = Number(body.totalRooms);
+  if (!Number.isFinite(roomsNum) || roomsNum < 1 || roomsNum > 200) {
+    return NextResponse.json(
+      { ok: false, error: "Jumlah kamar harus antara 1 hingga 200." },
       { status: 400 },
     );
   }

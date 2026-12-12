@@ -10,11 +10,18 @@ export async function GET() {
   const hasServiceRole = Boolean(createAdminClient());
   const hasDatabaseUrl = Boolean(process.env.DATABASE_URL);
 
-  return NextResponse.json({
-    ok: true,
-    mode: hasPublicSupabase ? "live-supabase" : "sandbox-local",
-    serverAdminConfigured: hasServiceRole,
-    migrationsConfigured: hasDatabaseUrl,
-    timestamp: new Date().toISOString(),
-  });
+  return NextResponse.json(
+    {
+      ok: true,
+      mode: hasPublicSupabase ? "live-supabase" : "sandbox-local",
+      serverAdminConfigured: hasServiceRole,
+      migrationsConfigured: hasDatabaseUrl,
+      timestamp: new Date().toISOString(),
+    },
+    {
+      headers: {
+        "Cache-Control": "no-store",
+      },
+    },
+  );
 }

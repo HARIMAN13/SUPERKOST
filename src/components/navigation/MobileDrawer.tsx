@@ -15,6 +15,7 @@ import {
   Building2,
   Check,
   Home,
+  LogIn,
   LogOut,
   Lock,
   HelpCircle,
@@ -24,6 +25,7 @@ import {
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useStore, type Page, type FinanceTab } from "@/store/store";
+import BrandLogo from "@/components/BrandLogo";
 import { useState } from "react";
 
 export default function MobileDrawer() {
@@ -117,12 +119,7 @@ export default function MobileDrawer() {
       <div className="relative w-4/5 max-w-[270px] bg-[#F3EFE8] text-[#2B211A] flex flex-col h-full shadow-2xl border-r border-[#E4DDD0] animate-slide-up z-10">
         {/* Header */}
         <div className="flex h-15 items-center justify-between border-b border-[#E4DDD0] px-4">
-          <div className="flex items-center">
-            <span className="font-display text-lg font-bold tracking-[-0.04em] text-[#2B211A]">
-              SUPERKOST
-            </span>
-            <span className="ml-1 size-1.5 rounded-full bg-[#8A623E]" />
-          </div>
+          <BrandLogo size="sm" />
           <button
             onClick={() => setMobileMenuOpen(false)}
             className="rounded-lg p-1.5 text-[#7A6857] hover:bg-[#E7E0D3]"
@@ -244,18 +241,29 @@ export default function MobileDrawer() {
               <span>SUPERKOST HQ (/admin)</span>
             </Link>
           )}
-          <button
-            type="button"
-            onClick={async () => {
-              await s.signOut();
-              setMobileMenuOpen(false);
-              router.push("/login");
-            }}
-            className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-500/10"
-          >
-            <LogOut className="size-4 text-rose-600" />
-            <span>Keluar Akun (Logout)</span>
-          </button>
+          {s.isLiveDb ? (
+            <button
+              type="button"
+              onClick={async () => {
+                await s.signOut();
+                setMobileMenuOpen(false);
+                router.push("/login");
+              }}
+              className="flex w-full items-center gap-2 rounded-lg px-2.5 py-2 text-left text-xs font-semibold text-rose-700 hover:bg-rose-500/10"
+            >
+              <LogOut className="size-4 text-rose-600" />
+              <span>Keluar Akun (Logout)</span>
+            </button>
+          ) : (
+            <Link
+              href="/login"
+              onClick={() => setMobileMenuOpen(false)}
+              className="flex items-center gap-2 rounded-lg px-2.5 py-2 text-xs font-semibold text-[#5C432C] bg-[#EAE3D7]/60 hover:bg-[#E7E0D3]"
+            >
+              <LogIn className="size-4 text-[#8A623E]" />
+              <span>Masuk Akun Cloud</span>
+            </Link>
+          )}
         </div>
       </div>
     </div>

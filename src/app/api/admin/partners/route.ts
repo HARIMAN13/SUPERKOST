@@ -75,6 +75,13 @@ export async function POST(request: Request) {
     );
   }
 
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    return NextResponse.json(
+      { ok: false, error: "Format alamat email pemilik tidak valid." },
+      { status: 400 },
+    );
+  }
+
   if (tempPassword.length < 6) {
     return NextResponse.json(
       { ok: false, error: "Kata sandi awal minimal 6 karakter." },
@@ -114,8 +121,9 @@ export async function POST(request: Request) {
 
   const provisioned = await provisionOwnerProperty(adminClient, userId, body);
   if (!provisioned.ok) {
+    await adminClient.auth.admin.deleteUser(userId);
     return NextResponse.json(
-      { ok: false, error: provisioned.error || "Akun dibuat, tetapi gagal setup properti." },
+      { ok: false, error: provisioned.error || "Gagal menyiapkan properti kos. Akun sementara dibersihkan." },
       { status: 400 },
     );
   }

@@ -1,7 +1,9 @@
 "use client";
 
 import { FormEvent, useEffect, useState } from "react";
+import Link from "next/link";
 import { supabase } from "@/lib/supabase";
+import BrandLogo from "@/components/BrandLogo";
 
 type Property = { id: string; slug: string; name: string };
 
@@ -95,33 +97,99 @@ export default function ConnectionCheckPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-2xl flex-col justify-center px-6 py-12">
-      <div className="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
-        <p className="text-sm font-semibold uppercase tracking-wider text-[#5C432C]">SUPERKOST · backend check</p>
-        <h1 className="mt-2 text-3xl font-bold">Tes koneksi Supabase</h1>
-        <p className="mt-3 rounded-lg bg-slate-50 p-4 text-sm text-slate-700">{message}</p>
+    <main
+      className="min-h-screen flex items-center justify-center bg-[#FAF8F5] px-4 py-12 text-[#2B211A]"
+      style={{
+        backgroundImage:
+          "radial-gradient(at 15% 0%, rgba(212, 180, 131, 0.14) 0px, transparent 50%), radial-gradient(at 85% 10%, rgba(138, 101, 67, 0.09) 0px, transparent 50%)",
+      }}
+    >
+      <div className="w-full max-w-2xl rounded-2xl border border-[#E6E2D8] bg-white p-6 sm:p-8 shadow-xl shadow-stone-900/5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-[#E6E2D8]">
+          <BrandLogo size="sm" badge="RLS Check" />
+          <div className="flex items-center gap-3 text-xs font-semibold">
+            <Link href="/" className="text-stone-500 hover:text-[#2B211A]">
+              ← Beranda
+            </Link>
+            <Link href="/app" className="text-[#5C432C] hover:underline">
+              Masuk ke Aplikasi →
+            </Link>
+          </div>
+        </div>
+
+        <h1 className="mt-5 font-display text-2xl sm:text-3xl font-bold text-[#2B211A]">
+          Verifikasi Koneksi Supabase &amp; RLS
+        </h1>
+        <p className="mt-3 rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] p-4 text-xs sm:text-sm text-stone-700">
+          {message}
+        </p>
 
         {!userEmail ? (
           <form onSubmit={signIn} className="mt-6 space-y-4">
-            <label className="block text-sm font-medium">Email
-              <input required type="email" value={email} onChange={(e) => setEmail(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+            <label className="block text-xs font-semibold text-stone-700">
+              Alamat Email
+              <input
+                required
+                type="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="nama@email.com"
+                className="mt-1.5 h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-xs sm:text-sm text-[#2B211A] outline-none focus:border-[#5C432C]"
+              />
             </label>
-            <label className="block text-sm font-medium">Password
-              <input required type="password" value={password} onChange={(e) => setPassword(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-300 px-3 py-2" />
+            <label className="block text-xs font-semibold text-stone-700">
+              Kata Sandi
+              <input
+                required
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                placeholder="Masukkan kata sandi"
+                className="mt-1.5 h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-xs sm:text-sm text-[#2B211A] outline-none focus:border-[#5C432C]"
+              />
             </label>
-            <button disabled={busy || !supabase} className="rounded-lg bg-[#5C432C] px-4 py-2 font-semibold text-white disabled:opacity-50">
-              {busy ? "Menghubungkan..." : "Login & tes query"}
+            <button
+              disabled={busy || !supabase}
+              className="inline-flex h-10 items-center justify-center rounded-xl bg-[#5C432C] px-5 text-xs font-semibold text-[#FAF8F5] hover:bg-[#483422] disabled:opacity-50"
+            >
+              {busy ? "Menghubungkan..." : "Login & Tes Query RLS"}
             </button>
           </form>
         ) : (
           <div className="mt-6">
-            <p className="text-sm text-slate-600">Login sebagai <strong>{userEmail}</strong></p>
-            <button onClick={signOut} className="mt-3 rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold">Keluar</button>
-            <h2 className="mt-6 font-semibold">Property yang dapat dibaca</h2>
-            {properties.length ? <ul className="mt-2 list-inside list-disc text-sm">{properties.map((p) => <li key={p.id}>{p.name} <span className="text-slate-500">({p.slug}, {p.id})</span></li>)}</ul> : <p className="mt-2 text-sm text-slate-600">Tidak ada property terlihat. Pastikan seed berhasil dan akun ini pemilik/anggota property.</p>}
+            <p className="text-xs sm:text-sm text-stone-600">
+              Login sebagai <strong className="text-[#2B211A]">{userEmail}</strong>
+            </p>
+            <button
+              onClick={signOut}
+              className="mt-3 rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] px-4 py-2 text-xs font-semibold text-[#5C432C] hover:bg-[#F3EFE8]"
+            >
+              Keluar
+            </button>
+            <h2 className="mt-6 font-display text-sm font-bold text-[#2B211A]">
+              Properti yang Dapat Dibaca (RLS)
+            </h2>
+            {properties.length ? (
+              <ul className="mt-2 list-inside list-disc text-xs sm:text-sm text-stone-700 space-y-1">
+                {properties.map((p) => (
+                  <li key={p.id}>
+                    {p.name}{" "}
+                    <span className="text-stone-500 font-mono text-xs">
+                      ({p.slug})
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="mt-2 text-xs text-stone-600">
+                Belum ada properti terlihat untuk akun ini. Selesaikan onboarding pemilik terlebih dahulu.
+              </p>
+            )}
           </div>
         )}
-        <p className="mt-8 text-xs text-slate-500">Halaman ini menguji Auth dan SELECT melalui publishable key serta RLS. Di <code className="font-mono">/app</code>, pengguna terautentikasi menggunakan data live Supabase sedangkan Mode Tamu memakai data demo.</p>
+        <p className="mt-8 border-t border-[#E6E2D8] pt-4 text-[11.5px] leading-relaxed text-stone-500">
+          Halaman diagnostik ini menguji Supabase Auth dan query SELECT melalui publishable key yang dilindungi PostgreSQL Row-Level Security (RLS).
+        </p>
       </div>
     </main>
   );

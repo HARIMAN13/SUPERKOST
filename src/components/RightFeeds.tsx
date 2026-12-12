@@ -304,7 +304,7 @@ export default function RightFeeds({
                 : "bg-amber-50 text-amber-800"
             }`}
           >
-            {isLiveDb ? "Live DB" : "Sandbox"}
+            {isLiveDb ? "Tersinkron" : "Sandbox"}
           </span>
         }
       >

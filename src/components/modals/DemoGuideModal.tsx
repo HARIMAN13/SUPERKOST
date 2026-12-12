@@ -70,7 +70,7 @@ export default function DemoGuideModal({ onClose }: { onClose: () => void }) {
   return (
     <ModalShell
       title="Panduan Uji Coba & Status Sistem SUPERKOST"
-      subtitle="Ringkasan alur evaluasi aplikasi, akun demo Supabase, dan mode operasional"
+      subtitle="Ringkasan alur evaluasi aplikasi, legenda denah kamar, dan mode operasional"
       icon={<BookOpen className="size-[18px]" />}
       onClose={onClose}
       width={720}
@@ -100,7 +100,7 @@ export default function DemoGuideModal({ onClose }: { onClose: () => void }) {
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2D3C1] bg-[#F6EFE6] px-3.5 text-[12.5px] font-semibold text-[#5C432C] hover:bg-[#ECE5D8]"
           >
             <KeyRound className="size-3.5" />{" "}
-            {s.isLiveDb ? "Ganti Akun Login" : "Login ke Live DB"}
+            {s.isLiveDb ? "Ganti Akun Login" : "Masuk ke Akun"}
           </Link>
           <Btn onClick={onClose}>Mengerti, Lanjutkan</Btn>
         </>
