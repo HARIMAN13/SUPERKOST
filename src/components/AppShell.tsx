@@ -26,6 +26,7 @@ import TicketModal from "./modals/TicketModal";
 import RoomActionModal from "./modals/RoomActionModal";
 import DocumentModal from "./modals/DocumentModal";
 import DemoGuideModal from "./modals/DemoGuideModal";
+import OwnerOnboardingGate from "./onboarding/OwnerOnboardingGate";
 import { rupiah, TODAY } from "@/lib/data";
 
 function Shell() {
@@ -47,6 +48,10 @@ function Shell() {
   const isTrialExpired =
     subStatus === "trialing" && s.subscription.trialEndsAt < TODAY;
   const isSuspendedLock = subStatus === "suspended" && s.page !== "settings";
+
+  if (s.needsOnboarding) {
+    return <OwnerOnboardingGate />;
+  }
 
   const page = {
     dashboard: <DashboardPage />,
@@ -123,7 +128,7 @@ function Shell() {
             </div>
           </div>
         )}
-        {!s.isLiveDb && !bannerDismissed && (
+        {!s.isAuthLoading && !s.isLiveDb && !bannerDismissed && (
           <div className="border-b border-amber-200/80 bg-amber-50/90 px-3 sm:px-6 py-2 text-[11.5px] text-amber-950">
             <div className="mx-auto flex max-w-[1600px] flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 font-semibold text-amber-800">
@@ -142,7 +147,7 @@ function Shell() {
                   onClick={() => s.openModal({ type: "guide" })}
                   className="inline-flex items-center gap-1 rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-[#5C432C] hover:bg-amber-100/60"
                 >
-                  <BookOpen className="size-3" /> Panduan &amp; Akun Demo
+                  <BookOpen className="size-3" /> Panduan Mode Demo
                 </button>
                 <button
                   type="button"

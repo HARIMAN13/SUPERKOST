@@ -32,26 +32,31 @@ SET email = u.email
 FROM auth.users u
 WHERE p.id = u.id AND (p.email IS NULL OR p.email = '');
 
+ALTER TABLE public.properties ADD COLUMN IF NOT EXISTS kos_type varchar(20) NOT NULL DEFAULT 'Campur';
+ALTER TABLE public.properties ADD COLUMN IF NOT EXISTS address text;
+ALTER TABLE public.properties ADD COLUMN IF NOT EXISTS billing_cycle varchar(20) NOT NULL DEFAULT 'monthly';
+ALTER TABLE public.properties ADD COLUMN IF NOT EXISTS business_description text;
+ALTER TABLE public.properties ADD COLUMN IF NOT EXISTS bank_accounts jsonb NOT NULL DEFAULT '[]'::jsonb;
+
+-- Isolasi Ketat Role: HANYA admin@superkost.id yang menjadi Platform Admin
+UPDATE public.profiles
+SET is_platform_admin = false
+WHERE lower(COALESCE(email, '')) <> 'admin@superkost.id';
+
 UPDATE public.profiles
 SET is_platform_admin = true,
     full_name = COALESCE(NULLIF(full_name, 'Pengguna'), 'Tim Pengelola SUPERKOST HQ')
 WHERE lower(email) = 'admin@superkost.id';
 
--- Fallback aman: jika admin@superkost.id belum dibuat di Auth, maulana@superkost.id tetap bisa akses /admin
 UPDATE public.profiles
-SET is_platform_admin = true
-WHERE lower(email) = 'maulana@superkost.id'
-  AND NOT EXISTS (SELECT 1 FROM public.profiles WHERE lower(email) = 'admin@superkost.id');
-
--- Jika admin@superkost.id sudah dibuat, jadikan maulana@superkost.id murni Owner agar demo perannya terpisah jelas
-UPDATE public.profiles
-SET is_platform_admin = false
-WHERE lower(email) = 'maulana@superkost.id'
-  AND EXISTS (SELECT 1 FROM public.profiles WHERE lower(email) = 'admin@superkost.id');
+SET role = 'staff'::public.user_role,
+    is_platform_admin = false
+WHERE lower(email) = 'darto.staf@superkost.id';
 
 UPDATE public.profiles
-SET role = 'staff'::public.user_role
-WHERE lower(email) = 'darto.staf@superkost.id' AND is_platform_admin = false;
+SET role = 'owner'::public.user_role,
+    is_platform_admin = false
+WHERE lower(email) IN ('maulana@superkost.id', 'pemula@superkost.id');
 
 CREATE OR REPLACE FUNCTION public.is_platform_admin() RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$

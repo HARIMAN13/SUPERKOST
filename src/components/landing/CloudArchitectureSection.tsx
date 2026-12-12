@@ -182,12 +182,9 @@ export default function CloudArchitectureSection() {
                 Simpan Permanen ke Supabase PostgreSQL
               </h4>
               <p className="text-xs text-stone-300 leading-relaxed">
-                Gunakan akun demo terdaftar (<b>Owner:</b>{" "}
-                <code className="font-mono text-[#D8B884]">maulana@superkost.id</code>{" "}
-                atau <b>Staf:</b>{" "}
-                <code className="font-mono text-[#D8B884]">darto.staf@superkost.id</code>)
-                atau daftar properti baru untuk menguji database live, RLS, upload
-                KTP/bukti kerusakan, serta sinkronisasi realtime lintas perangkat.
+                Masuk menggunakan akun <b>Owner Kos</b> atau akun <b>Staf Penjaga Kos</b>,
+                atau daftar properti kos baru dalam 3 langkah untuk menguji database live,
+                RLS, penyimpanan dokumen privat, serta sinkronisasi realtime lintas perangkat.
               </p>
             </div>
             <Link

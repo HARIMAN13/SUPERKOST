@@ -194,7 +194,7 @@ export default function Sidebar() {
         </div>
 
         <div className="space-y-0.5">
-          {(s.isPlatformAdmin || !s.isLiveDb) && (
+          {s.isPlatformAdmin && (
             <Link
               href="/admin"
               className="flex w-full items-center gap-2 rounded-lg px-2.5 py-1.5 text-left text-[11.5px] font-semibold text-[#5C432C] bg-[#EAE3D7]/60 hover:bg-[#E7E0D3] transition-colors"

@@ -234,7 +234,7 @@ export default function MobileDrawer() {
             <Home className="size-4 text-[#8C7A68]" />
             <span>Ke Halaman Depan</span>
           </Link>
-          {(s.isPlatformAdmin || !s.isLiveDb) && (
+          {s.isPlatformAdmin && (
             <Link
               href="/admin"
               onClick={() => setMobileMenuOpen(false)}

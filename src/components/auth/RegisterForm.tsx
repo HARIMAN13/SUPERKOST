@@ -16,13 +16,18 @@ import {
   MapPin,
   AlertCircle,
   MailCheck,
+  Eye,
+  EyeOff,
+  CreditCard,
 } from "lucide-react";
 import { supabase } from "@/lib/supabase";
+import type { BillingCycle, KosType, OnboardingPayload } from "@/services/onboarding.service";
 
 export default function RegisterForm() {
   const router = useRouter();
-  const [step, setStep] = useState<1 | 2>(1);
+  const [step, setStep] = useState<1 | 2 | 3>(1);
   const [isLoading, setIsLoading] = useState(false);
+  const [showPass, setShowPass] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [registrationSuccess, setRegistrationSuccess] = useState<string | null>(null);
 
@@ -31,13 +36,25 @@ export default function RegisterForm() {
     phone: "",
     email: "",
     password: "",
+    confirmPassword: "",
     propertyName: "",
-    city: "Surabaya",
-    totalRooms: 30,
+    kosType: "Campur" as KosType,
+    city: "Surabaya Timur",
+    address: "",
+    totalRooms: 20,
+    billingCycle: "monthly" as BillingCycle,
+    businessDescription: "",
+    defaultPrice: 1_500_000,
+    defaultDeposit: 1_000_000,
+    bankName: "BCA",
+    bankAccount: "",
+    bankHolder: "",
     agreed: true,
   });
 
-  const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
+  const handleChange = (
+    e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>,
+  ) => {
     const { name, value, type } = e.target;
     if (type === "checkbox") {
       const checked = (e.target as HTMLInputElement).checked;
@@ -52,20 +69,47 @@ export default function RegisterForm() {
     setErrorMessage(null);
 
     if (step === 1) {
-      if (!formData.fullName || !formData.phone || !formData.email || !formData.password) {
-        setErrorMessage("Mohon lengkapi seluruh data pada langkah 1.");
+      if (!formData.fullName.trim() || !formData.phone.trim() || !formData.email.trim() || !formData.password) {
+        setErrorMessage("Mohon lengkapi seluruh data profil pemilik pada langkah 1.");
+        return;
+      }
+      const cleanDigits = formData.phone.replace(/\D/g, "");
+      if (cleanDigits.length < 10) {
+        setErrorMessage("Nomor WhatsApp aktif minimal 10 digit.");
         return;
       }
       if (formData.password.length < 6) {
         setErrorMessage("Kata sandi minimal 6 karakter.");
         return;
       }
+      if (formData.password !== formData.confirmPassword) {
+        setErrorMessage("Konfirmasi kata sandi tidak cocok.");
+        return;
+      }
+      if (!formData.bankHolder.trim()) {
+        setFormData((prev) => ({ ...prev, bankHolder: prev.fullName.trim() }));
+      }
       setStep(2);
       return;
     }
 
-    if (!formData.propertyName) {
-      setErrorMessage("Mohon isi nama rumah kos Anda.");
+    if (step === 2) {
+      if (!formData.propertyName.trim() || !formData.city.trim() || !formData.address.trim()) {
+        setErrorMessage("Mohon lengkapi nama kos, kota, dan alamat lengkap properti.");
+        return;
+      }
+      if (!formData.businessDescription.trim() || formData.businessDescription.trim().length < 12) {
+        setErrorMessage(
+          "Mohon jelaskan singkat usaha kos & kendala operasional Anda (minimal 12 karakter).",
+        );
+        return;
+      }
+      setStep(3);
+      return;
+    }
+
+    if (!formData.bankAccount.trim()) {
+      setErrorMessage("Mohon isi nomor rekening utama penerima sewa kos.");
       return;
     }
 
@@ -75,9 +119,24 @@ export default function RegisterForm() {
       setTimeout(() => {
         setIsLoading(false);
         router.push("/app");
-      }, 500);
+      }, 400);
       return;
     }
+
+    const onboardingPayload: OnboardingPayload = {
+      propertyName: formData.propertyName.trim(),
+      kosType: formData.kosType,
+      city: formData.city.trim(),
+      address: formData.address.trim(),
+      totalRooms: Math.min(200, Math.max(1, Number(formData.totalRooms) || 10)),
+      billingCycle: formData.billingCycle,
+      businessDescription: formData.businessDescription.trim(),
+      defaultPrice: Math.max(100_000, Number(formData.defaultPrice) || 1_200_000),
+      defaultDeposit: Math.max(0, Number(formData.defaultDeposit) || 0),
+      bankName: formData.bankName,
+      bankAccount: formData.bankAccount.trim(),
+      bankHolder: (formData.bankHolder || formData.fullName).trim(),
+    };
 
     try {
       const { data: authData, error: authError } = await supabase.auth.signUp({
@@ -87,6 +146,8 @@ export default function RegisterForm() {
           data: {
             full_name: formData.fullName.trim(),
             phone: formData.phone.trim(),
+            role: "owner",
+            onboarding_payload: onboardingPayload,
           },
         },
       });
@@ -97,174 +158,38 @@ export default function RegisterForm() {
         return;
       }
 
-      // Simpan data property ke localStorage agar bisa dipakai saat user login pertama kali
-      const rawSlug = formData.propertyName
-        .toLowerCase()
-        .replace(/[^a-z0-9]+/g, "-")
-        .replace(/(^-|-$)/g, "");
-      const pendingProperty = {
-        slug: rawSlug || `kost-${Date.now().toString(36)}`,
-        name: formData.propertyName.trim(),
-        city: formData.city,
-        totalRooms: Math.min(200, Math.max(1, Number(formData.totalRooms) || 10)),
-        userId: authData.user?.id ?? "",
-      };
-      localStorage.setItem("sk_pending_property", JSON.stringify(pendingProperty));
+      localStorage.setItem(
+        "sk_pending_property",
+        JSON.stringify({
+          ...onboardingPayload,
+          userId: authData.user?.id ?? "",
+        }),
+      );
 
-      // Jika session langsung ada (email confirm OFF) → buat property & redirect
-      if (authData.session && authData.user) {
-        const user = authData.user;
-        let createdProp: { id: string; slug: string } | null = null;
-        let lastPropError: string | null = null;
-
-        for (const candidateSlug of [
-          pendingProperty.slug,
-          `${pendingProperty.slug}-${Date.now().toString(36).slice(-4)}`,
-        ]) {
-          const { data: propData, error: propError } = await supabase
-            .from("properties")
-            .insert({
-              slug: candidateSlug,
-              name: pendingProperty.name,
-              area: pendingProperty.city,
-              owner_id: user.id,
-              default_deposit: 1000000,
-            })
-            .select("id, slug")
-            .single();
-
-          if (!propError && propData) {
-            createdProp = propData;
-            lastPropError = null;
-            break;
-          }
-          lastPropError = propError?.message ?? "Gagal menyimpan properti kos.";
-          if (propError?.code !== "23505") break;
-        }
-
-        if (lastPropError || !createdProp) {
+      // Jika session langsung ada (email confirm OFF) -> provisioning terpusat lewat API server
+      if (authData.session?.access_token) {
+        const res = await fetch("/api/onboarding/complete", {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${authData.session.access_token}`,
+          },
+          body: JSON.stringify(onboardingPayload),
+        });
+        const apiData = (await res.json()) as { ok?: boolean; error?: string };
+        if (!res.ok || !apiData.ok) {
           setErrorMessage(
-            lastPropError || "Properti baru gagal dibuat di database. Silakan coba lagi.",
+            apiData.error || "Akun terbuat, tetapi gagal menyiapkan data kos.",
           );
           setIsLoading(false);
           return;
         }
-
-        await supabase.from("property_members").insert({
-          property_id: createdProp.id,
-          user_id: user.id,
-          role: "owner",
-        });
-
-        const count = pendingProperty.totalRooms;
-        const roomsToInsert = Array.from({ length: count }, (_, i) => {
-          const floor = Math.floor(i / 10) + 1;
-          const roomNo = floor * 100 + (i % 10) + 1;
-          return {
-            property_id: createdProp!.id,
-            room_no: roomNo,
-            floor,
-            type: i % 7 === 0 ? "Deluxe" : "Standard",
-            price: i % 7 === 0 ? 1800000 : 1200000,
-            is_vip: i % 7 === 0,
-            current_status: "vacant",
-          };
-        });
-        const { data: createdRooms } = await supabase
-          .from("rooms")
-          .insert(roomsToInsert)
-          .select("id, room_no, floor");
-
-        if (createdRooms && createdRooms.length > 0) {
-          const brands = ["Daikin", "Panasonic", "Sharp", "LG", "Gree"];
-          await supabase.from("ac_units").insert(
-            createdRooms.map((r) => ({
-              property_id: createdProp!.id,
-              room_id: r.id,
-              brand: brands[r.room_no % brands.length],
-              pk: r.floor === 1 ? "3/4 PK" : "1/2 PK",
-              last_service_date: "2026-12-11",
-            })),
-          );
-        }
-
-        await supabase.from("wa_rules").insert([
-          {
-            property_id: createdProp.id,
-            id: "h3",
-            rule_name: "Pengingat H-3 Jatuh Tempo",
-            scheduled_time: "08:00",
-            is_active: true,
-            template_tag: "Template H-3",
-            template_body:
-              "Halo Kak {nama_penghuni}, tagihan sewa kamar {nomor_kamar} sebesar Rp{nominal_tagihan} jatuh tempo pada {tanggal_jatuh_tempo}. Mohon transfer ke {rekening_bank}.",
-          },
-          {
-            property_id: createdProp.id,
-            id: "h0",
-            rule_name: "Pengingat Hari H Jatuh Tempo",
-            scheduled_time: "09:00",
-            is_active: true,
-            template_tag: "Template Hari H",
-            template_body:
-              "Halo Kak {nama_penghuni}, hari ini ({tanggal_jatuh_tempo}) jatuh tempo sewa kamar {nomor_kamar} Rp{nominal_tagihan}. Transfer ke {rekening_bank}.",
-          },
-          {
-            property_id: createdProp.id,
-            id: "late",
-            rule_name: "Peringatan Tunggakan H+1",
-            scheduled_time: "10:00",
-            is_active: true,
-            template_tag: "Template Tunggakan",
-            template_body:
-              "Halo Kak {nama_penghuni}, tagihan kamar {nomor_kamar} Rp{nominal_tagihan} melewati jatuh tempo {tanggal_jatuh_tempo}.",
-          },
-          {
-            property_id: createdProp.id,
-            id: "receipt",
-            rule_name: "Kuitansi Pembayaran Lunas",
-            scheduled_time: null,
-            is_active: true,
-            template_tag: "Kuitansi Lunas Digital",
-            template_body:
-              "Terima kasih Kak {nama_penghuni}! Pembayaran sewa kamar {nomor_kamar} sebesar Rp{nominal_tagihan} telah kami terima.",
-          },
-        ]);
-
-        await supabase.from("vendors").insert([
-          {
-            property_id: createdProp.id,
-            name: "CV Sejuk Abadi",
-            specialty: "Servis AC & Cuci Unit",
-            phone: "081234567801",
-            categories: ["AC"],
-            tags: ["AC", "Cuci Rutin"],
-          },
-          {
-            property_id: createdProp.id,
-            name: "Pak Slamet Ledeng",
-            specialty: "Pompa Air & Pipa",
-            phone: "081234567802",
-            categories: ["Pompa Air & Ledeng"],
-            tags: ["Ledeng", "Toren"],
-          },
-          {
-            property_id: createdProp.id,
-            name: "Toko Listrik Terang Jaya",
-            specialty: "Instalasi & Token",
-            phone: "081234567803",
-            categories: ["Listrik"],
-            tags: ["Listrik", "Kabel"],
-          },
-        ]);
-
         localStorage.removeItem("sk_pending_property");
         router.push("/app");
         return;
       }
 
-      // Tidak ada session → email confirmation aktif, tampilkan kartu verifikasi
-      setRegistrationSuccess(formData.email);
+      setRegistrationSuccess(formData.email.trim());
       setIsLoading(false);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Pendaftaran gagal diproses.";
@@ -299,10 +224,10 @@ export default function RegisterForm() {
         <div className="relative z-10 space-y-6 max-w-lg">
           <div className="space-y-2.5">
             <h1 className="font-display text-3xl xl:text-4xl font-bold tracking-tight text-white leading-tight">
-              Siapkan Sistem Kos Profesional dalam 2 Menit.
+              Siapkan Sistem Kos Profesional dalam 3 Langkah.
             </h1>
             <p className="text-sm leading-relaxed text-stone-300">
-              Denah kamar, jadwal servis AC otomatis, aturan WhatsApp Gateway, dan buku escrow deposit langsung terbentuk otomatis begitu akun aktif.
+              Ceritakan profil usaha kos Anda agar denah kamar, tarif dasar, rekening pembayaran, jadwal AC, dan template WhatsApp langsung siap pakai begitu akun aktif.
             </p>
           </div>
 
@@ -311,13 +236,13 @@ export default function RegisterForm() {
               <p className="font-display text-base font-extrabold text-[#C5A572]">
                 Rp149rb / bln
               </p>
-              <p className="text-[11px] text-stone-300">Setelah masa trial · 0% komisi</p>
+              <p className="text-[11px] text-stone-300">Unlimited kamar · 0% komisi</p>
             </div>
             <div className="rounded-xl border border-white/10 bg-white/5 p-3 backdrop-blur-sm">
               <p className="font-display text-base font-extrabold text-[#C5A572]">
-                Kode UNAIR2026
+                Onboarding 14 Hari
               </p>
-              <p className="text-[11px] text-stone-300">Diskon 20% saat aktivasi paket</p>
+              <p className="text-[11px] text-stone-300">Pendampingan migrasi Excel</p>
             </div>
           </div>
 
@@ -340,10 +265,9 @@ export default function RegisterForm() {
       </aside>
 
       {/* Right Registration Panel */}
-      <div className="flex flex-col justify-center py-10 px-4 sm:px-8 lg:px-12">
-        <div className="sm:mx-auto sm:w-full sm:max-w-md">
-          {/* Back link */}
-          <div className="text-center mb-5">
+      <div className="flex flex-col justify-center py-8 px-4 sm:px-8 lg:px-10">
+        <div className="sm:mx-auto sm:w-full sm:max-w-lg">
+          <div className="text-center mb-4">
             <Link
               href="/"
               className="text-xs font-semibold text-stone-600 hover:text-[#2B211A] transition-colors inline-flex items-center gap-1"
@@ -352,240 +276,436 @@ export default function RegisterForm() {
             </Link>
           </div>
 
-        {/* Brand */}
-        <div className="text-center">
-          <div className="inline-flex items-center">
-            <span className="font-display text-3xl font-bold tracking-[-0.04em] text-[#2B211A]">
-              SUPERKOST
-            </span>
-            <span className="ml-1 size-2 rounded-full bg-[#9A7B4F]" />
+          <div className="text-center">
+            <div className="inline-flex items-center">
+              <span className="font-display text-3xl font-bold tracking-[-0.04em] text-[#2B211A]">
+                SUPERKOST
+              </span>
+              <span className="ml-1 size-2 rounded-full bg-[#9A7B4F]" />
+            </div>
+            <h2 className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-[#2B211A]">
+              Daftar Akun Pemilik Kos Baru
+            </h2>
+            <p className="mt-1 text-xs sm:text-sm text-stone-500">
+              Uji coba gratis 14 hari penuh · Akses seluruh modul operasional.
+            </p>
           </div>
-          <h2 className="mt-2 text-xl sm:text-2xl font-bold tracking-tight text-[#2B211A]">
-            Daftar Akun Pengelola Kos Baru
-          </h2>
-          <p className="mt-1 text-xs sm:text-sm text-stone-500">
-            Uji coba gratis 14 hari penuh. Akses seluruh modul operasional.
-          </p>
+
+          {/* 3-Step indicator */}
+          {!registrationSuccess && (
+            <div className="mt-5 flex items-center justify-center gap-2 text-[11.5px]">
+              {[
+                { n: 1, label: "Profil Pemilik" },
+                { n: 2, label: "Usaha Kos" },
+                { n: 3, label: "Tarif & Bank" },
+              ].map((sItem, idx) => (
+                <div key={sItem.n} className="flex items-center gap-2">
+                  <span
+                    className={`flex size-6 items-center justify-center rounded-full text-xs font-bold ${
+                      step >= sItem.n
+                        ? "bg-[#5C432C] text-[#FAF8F5]"
+                        : "bg-stone-200 text-stone-600"
+                    }`}
+                  >
+                    {sItem.n}
+                  </span>
+                  <span
+                    className={`font-semibold ${
+                      step >= sItem.n ? "text-[#2B211A]" : "text-stone-400"
+                    }`}
+                  >
+                    {sItem.label}
+                  </span>
+                  {idx < 2 && <span className="w-5 h-0.5 bg-stone-200" />}
+                </div>
+              ))}
+            </div>
+          )}
         </div>
 
-        {/* Step indicator */}
-        {!registrationSuccess && (
-          <div className="mt-6 flex items-center justify-center gap-3">
-            <div className="flex items-center gap-2">
-              <span
-                className={`flex size-6 items-center justify-center rounded-full text-xs font-bold ${step >= 1
-                    ? "bg-[#5C432C] text-[#FAF8F5]"
-                    : "bg-stone-200 text-stone-600"
-                  }`}
-              >
-                1
-              </span>
-              <span className="text-xs font-semibold text-stone-700">
-                Profil Pengelola
-              </span>
+        <div className="mt-5 sm:mx-auto sm:w-full sm:max-w-lg">
+          {registrationSuccess ? (
+            <div className="bg-white py-8 px-6 sm:px-10 shadow-xl shadow-stone-900/5 sm:rounded-2xl border border-stone-200/90 animate-fade-in text-center">
+              <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 mb-4 ring-8 ring-emerald-50/50">
+                <MailCheck className="size-7" />
+              </div>
+              <h3 className="text-lg font-bold text-[#2B211A]">
+                Pendaftaran Berhasil!
+              </h3>
+              <p className="mt-2 text-xs sm:text-sm text-stone-600 leading-relaxed">
+                Tautan aktivasi akun telah dikirimkan ke{" "}
+                <strong className="text-[#2B211A] font-semibold">
+                  {registrationSuccess}
+                </strong>
+                . Silakan konfirmasi email Anda lalu masuk via halaman Login — profil usaha kos Anda sudah kami siapkan otomatis.
+              </p>
+              <div className="mt-6 pt-4 border-t border-stone-100 flex flex-col gap-2">
+                <Link
+                  href="/login"
+                  className="w-full inline-flex items-center justify-center rounded-xl bg-[#5C432C] py-2.5 text-xs sm:text-sm font-semibold text-[#FAF8F5] shadow-sm hover:bg-[#483422] transition-colors"
+                >
+                  Buka Halaman Login
+                </Link>
+                <span className="text-[11px] text-stone-400">
+                  Periksa juga folder Spam jika email belum terlihat di kotak masuk.
+                </span>
+              </div>
             </div>
-            <span className="w-8 h-0.5 bg-stone-200" />
-            <div className="flex items-center gap-2">
-              <span
-                className={`flex size-6 items-center justify-center rounded-full text-xs font-bold ${step === 2
-                    ? "bg-[#5C432C] text-[#FAF8F5]"
-                    : "bg-stone-200 text-stone-600"
-                  }`}
-              >
-                2
-              </span>
-              <span className="text-xs font-semibold text-stone-700">
-                Properti Kos
-              </span>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
-        {registrationSuccess ? (
-          <div className="bg-white py-8 px-6 sm:px-10 shadow-xl shadow-stone-900/5 sm:rounded-2xl border border-stone-200/90 animate-fade-in text-center">
-            <div className="mx-auto flex size-14 items-center justify-center rounded-full bg-emerald-50 text-emerald-700 mb-4 ring-8 ring-emerald-50/50">
-              <MailCheck className="size-7" />
-            </div>
-            <h3 className="text-lg font-bold text-[#2B211A]">
-              Pendaftaran Berhasil!
-            </h3>
-            <p className="mt-2 text-xs sm:text-sm text-stone-600 leading-relaxed">
-              Tautan aktivasi akun telah dikirimkan ke{" "}
-              <strong className="text-[#2B211A] font-semibold">{registrationSuccess}</strong>.
-              Silakan buka email Anda dan klik tautan verifikasi untuk mengaktifkan akun sebelum masuk.
-            </p>
-            <div className="mt-6 pt-4 border-t border-stone-100 flex flex-col gap-2">
-              <Link
-                href="/login"
-                className="w-full inline-flex items-center justify-center rounded-xl bg-[#5C432C] py-2.5 text-xs sm:text-sm font-semibold text-[#FAF8F5] shadow-sm hover:bg-[#483422] transition-colors"
-              >
-                Buka Halaman Login
-              </Link>
-              <span className="text-[11px] text-stone-400">
-                Periksa juga folder Spam jika email belum terlihat di kotak masuk.
-              </span>
-            </div>
-          </div>
-        ) : (
-          <div className="bg-white py-8 px-6 sm:px-10 shadow-xl shadow-stone-900/5 sm:rounded-2xl border border-stone-200/90 animate-fade-in">
-            <form onSubmit={handleNext} className="space-y-4">
-              {errorMessage && (
-                <div className="flex items-start gap-2 rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
-                  <AlertCircle className="size-4 shrink-0 text-rose-600 mt-0.5" />
-                  <span>{errorMessage}</span>
-                </div>
-              )}
-              {step === 1 ? (
-                <>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                      Nama Lengkap Pemilik / Pengelola
-                    </label>
-                    <div className="relative">
-                      <input
-                        name="fullName"
-                        type="text"
-                        required
-                        value={formData.fullName}
-                        onChange={handleChange}
-                        placeholder="Contoh: H. Hendra Maulana"
-                        className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C] focus:ring-2 focus:ring-[#5C432C]/15"
-                      />
-                      <User className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
-                    </div>
+          ) : (
+            <div className="bg-white py-7 px-6 sm:px-8 shadow-xl shadow-stone-900/5 sm:rounded-2xl border border-stone-200/90 animate-fade-in">
+              <form onSubmit={handleNext} className="space-y-4">
+                {errorMessage && (
+                  <div className="flex items-start gap-2 rounded-lg bg-rose-50 border border-rose-200 p-3 text-xs text-rose-700">
+                    <AlertCircle className="size-4 shrink-0 text-rose-600 mt-0.5" />
+                    <span>{errorMessage}</span>
                   </div>
+                )}
 
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                      Nomor WhatsApp Aktif
-                    </label>
-                    <div className="relative">
-                      <input
-                        name="phone"
-                        type="tel"
-                        required
-                        value={formData.phone}
-                        onChange={handleChange}
-                        placeholder="0812-3456-7890"
-                        className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C] focus:ring-2 focus:ring-[#5C432C]/15"
-                      />
-                      <Phone className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                {step === 1 && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                        Nama Lengkap Pemilik / Pengelola *
+                      </label>
+                      <div className="relative">
+                        <input
+                          name="fullName"
+                          type="text"
+                          required
+                          value={formData.fullName}
+                          onChange={handleChange}
+                          placeholder="Contoh: H. Hendra Wijaya"
+                          className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 pr-9 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C] focus:ring-2 focus:ring-[#5C432C]/15"
+                        />
+                        <User className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                      </div>
                     </div>
-                    <span className="text-[11px] text-stone-400 mt-1 block">
-                      Digunakan untuk menerima notifikasi sistem &amp; laporan harian.
-                    </span>
-                  </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                      Alamat Email
-                    </label>
-                    <div className="relative">
-                      <input
-                        name="email"
-                        type="email"
-                        required
-                        value={formData.email}
-                        onChange={handleChange}
-                        placeholder="nama@email.com"
-                        className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C] focus:ring-2 focus:ring-[#5C432C]/15"
-                      />
-                      <Mail className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                          Nomor WhatsApp Aktif *
+                        </label>
+                        <div className="relative">
+                          <input
+                            name="phone"
+                            type="tel"
+                            required
+                            value={formData.phone}
+                            onChange={handleChange}
+                            placeholder="081234567890"
+                            className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 pr-9 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C]"
+                          />
+                          <Phone className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                          Alamat Email *
+                        </label>
+                        <div className="relative">
+                          <input
+                            name="email"
+                            type="email"
+                            required
+                            value={formData.email}
+                            onChange={handleChange}
+                            placeholder="nama@email.com"
+                            className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 pr-9 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C]"
+                          />
+                          <Mail className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                      </div>
                     </div>
-                  </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                      Buat Kata Sandi
-                    </label>
-                    <div className="relative">
-                      <input
-                        name="password"
-                        type="password"
-                        required
-                        value={formData.password}
-                        onChange={handleChange}
-                        placeholder="Minimal 6 karakter"
-                        className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C] focus:ring-2 focus:ring-[#5C432C]/15"
-                      />
-                      <Lock className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                          Buat Kata Sandi *
+                        </label>
+                        <div className="relative">
+                          <input
+                            name="password"
+                            type={showPass ? "text" : "password"}
+                            required
+                            value={formData.password}
+                            onChange={handleChange}
+                            placeholder="Minimal 6 karakter"
+                            className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 pr-9 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C]"
+                          />
+                          <button
+                            type="button"
+                            onClick={() => setShowPass(!showPass)}
+                            className="absolute right-3 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600"
+                            aria-label="Tampilkan kata sandi"
+                          >
+                            {showPass ? <EyeOff className="size-4" /> : <Eye className="size-4" />}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                          Konfirmasi Kata Sandi *
+                        </label>
+                        <div className="relative">
+                          <input
+                            name="confirmPassword"
+                            type={showPass ? "text" : "password"}
+                            required
+                            value={formData.confirmPassword}
+                            onChange={handleChange}
+                            placeholder="Ulangi kata sandi"
+                            className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 pr-9 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C]"
+                          />
+                          <Lock className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                      </div>
                     </div>
-                  </div>
 
-                  <div className="pt-2">
                     <button
                       type="submit"
                       className="w-full flex items-center justify-center gap-2 rounded-xl bg-[#5C432C] py-3 text-xs sm:text-sm font-semibold text-[#FAF8F5] shadow-sm hover:bg-[#483422] transition-all"
                     >
-                      <span>Lanjut ke Data Kos</span>
+                      <span>Lanjut: Jelaskan Usaha Kos</span>
                       <ArrowRight className="size-4 text-[#C5A572]" />
                     </button>
-                  </div>
-                </>
-              ) : (
-                <>
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                      Nama Rumah Kost Pertama
-                    </label>
-                    <div className="relative">
+                  </>
+                )}
+
+                {step === 2 && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                          Nama Rumah Kos Pertama *
+                        </label>
+                        <div className="relative">
+                          <input
+                            name="propertyName"
+                            type="text"
+                            required
+                            value={formData.propertyName}
+                            onChange={handleChange}
+                            placeholder="Contoh: Kost Melati Airlangga"
+                            className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 pr-9 text-xs sm:text-sm text-[#2B211A] outline-none focus:border-[#5C432C]"
+                          />
+                          <Building2 className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                      </div>
+
+                      <div>
+                        <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                          Kategori Penghuni Kos *
+                        </label>
+                        <select
+                          name="kosType"
+                          value={formData.kosType}
+                          onChange={handleChange}
+                          className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3 text-xs sm:text-sm text-[#2B211A] outline-none focus:border-[#5C432C]"
+                        >
+                          <option value="Campur">Kos Campur</option>
+                          <option value="Putra">Kos Putra</option>
+                          <option value="Putri">Kos Putri</option>
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                          Kota / Area *
+                        </label>
+                        <div className="relative">
+                          <input
+                            name="city"
+                            type="text"
+                            required
+                            value={formData.city}
+                            onChange={handleChange}
+                            placeholder="Surabaya Timur"
+                            className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 pr-9 text-xs sm:text-sm text-[#2B211A] outline-none focus:border-[#5C432C]"
+                          />
+                          <MapPin className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                        </div>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2.5">
+                        <div>
+                          <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                            Total Kamar *
+                          </label>
+                          <div className="relative">
+                            <input
+                              name="totalRooms"
+                              type="number"
+                              min="1"
+                              max="200"
+                              required
+                              value={formData.totalRooms}
+                              onChange={handleChange}
+                              className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3 pr-8 text-xs sm:text-sm text-[#2B211A] outline-none focus:border-[#5C432C]"
+                            />
+                            <DoorOpen className="size-4 text-stone-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none" />
+                          </div>
+                        </div>
+                        <div>
+                          <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                            Siklus Bayar
+                          </label>
+                          <select
+                            name="billingCycle"
+                            value={formData.billingCycle}
+                            onChange={handleChange}
+                            className="h-10 w-full rounded-lg border border-stone-300 bg-white px-2 text-xs text-[#2B211A] outline-none focus:border-[#5C432C]"
+                          >
+                            <option value="monthly">Bulanan</option>
+                            <option value="quarterly">Per 3 Bulan</option>
+                            <option value="yearly">Tahunan</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                        Alamat Lengkap Properti *
+                      </label>
                       <input
-                        name="propertyName"
+                        name="address"
                         type="text"
                         required
-                        value={formData.propertyName}
+                        value={formData.address}
                         onChange={handleChange}
-                        placeholder="Contoh: Kost Mulyorejo Asri"
-                        className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C] focus:ring-2 focus:ring-[#5C432C]/15"
+                        placeholder="Jl. Mulyorejo Tengah No. 14, Kec. Mulyorejo, Surabaya"
+                        className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-xs sm:text-sm text-[#2B211A] outline-none focus:border-[#5C432C]"
                       />
-                      <Building2 className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
-                  </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                      Kota / Wilayah
-                    </label>
-                    <div className="relative">
-                      <input
-                        name="city"
-                        type="text"
+                    <div>
+                      <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                        Jelaskan Usaha &amp; Kendala Operasional Kos Anda *
+                      </label>
+                      <textarea
+                        name="businessDescription"
+                        rows={3}
                         required
-                        value={formData.city}
+                        value={formData.businessDescription}
                         onChange={handleChange}
-                        placeholder="Contoh: Surabaya Timur"
-                        className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C] focus:ring-2 focus:ring-[#5C432C]/15"
+                        placeholder="Contoh: Mengelola 20 kamar dekat kampus, selama ini masih pakai buku & WhatsApp sehingga penagihan telat dan uang deposit sering selisih."
+                        className="w-full rounded-lg border border-stone-300 bg-white p-3 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C]"
                       />
-                      <MapPin className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                     </div>
-                  </div>
 
-                  <div>
-                    <label className="block text-xs font-semibold text-stone-700 mb-1.5">
-                      Jumlah Total Kamar
-                    </label>
-                    <div className="relative">
-                      <input
-                        name="totalRooms"
-                        type="number"
-                        min="1"
-                        max="200"
-                        required
-                        value={formData.totalRooms}
-                        onChange={handleChange}
-                        className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-xs sm:text-sm text-[#2B211A] outline-none placeholder:text-stone-400 focus:border-[#5C432C] focus:ring-2 focus:ring-[#5C432C]/15"
-                      />
-                      <DoorOpen className="size-4 text-stone-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
+                    <div className="flex items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setStep(1)}
+                        className="flex-1 flex items-center justify-center gap-1 rounded-xl border border-stone-300 py-2.5 text-xs sm:text-sm font-semibold text-stone-700 hover:bg-stone-50"
+                      >
+                        <ArrowLeft className="size-4" />
+                        <span>Kembali</span>
+                      </button>
+                      <button
+                        type="submit"
+                        className="flex-[1.5] flex items-center justify-center gap-1.5 rounded-xl bg-[#5C432C] py-2.5 text-xs sm:text-sm font-semibold text-[#FAF8F5] shadow-sm hover:bg-[#483422]"
+                      >
+                        <span>Lanjut: Tarif &amp; Rekening</span>
+                        <ArrowRight className="size-4 text-[#C5A572]" />
+                      </button>
                     </div>
-                    <span className="text-[11px] text-stone-400 mt-1 block">
-                      Bisa ditambah atau diubah kapan saja di dashboard.
-                    </span>
-                  </div>
+                  </>
+                )}
 
-                  <div className="pt-2">
-                    <label className="flex items-start gap-2 cursor-pointer">
+                {step === 3 && (
+                  <>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+                      <div>
+                        <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                          Tarif Sewa Dasar / Bulan (Rp)
+                        </label>
+                        <input
+                          name="defaultPrice"
+                          type="number"
+                          min="100000"
+                          step="50000"
+                          required
+                          value={formData.defaultPrice}
+                          onChange={handleChange}
+                          className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-xs sm:text-sm text-[#2B211A] outline-none focus:border-[#5C432C]"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-semibold text-stone-700 mb-1.5">
+                          Uang Deposit Default (Rp)
+                        </label>
+                        <input
+                          name="defaultDeposit"
+                          type="number"
+                          min="0"
+                          step="50000"
+                          required
+                          value={formData.defaultDeposit}
+                          onChange={handleChange}
+                          className="h-10 w-full rounded-lg border border-stone-300 bg-white px-3.5 text-xs sm:text-sm text-[#2B211A] outline-none focus:border-[#5C432C]"
+                        />
+                      </div>
+                    </div>
+
+                    <div className="rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] p-3.5 space-y-3">
+                      <p className="flex items-center gap-1.5 text-xs font-bold text-[#2B211A]">
+                        <CreditCard className="size-4 text-[#5C432C]" /> Rekening Utama Penerima Sewa (0% Komisi)
+                      </p>
+                      <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                        <div>
+                          <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                            Bank
+                          </label>
+                          <select
+                            name="bankName"
+                            value={formData.bankName}
+                            onChange={handleChange}
+                            className="h-9 w-full rounded-lg border border-stone-300 bg-white px-2.5 text-xs outline-none focus:border-[#5C432C]"
+                          >
+                            <option value="BCA">BCA</option>
+                            <option value="Mandiri">Mandiri</option>
+                            <option value="BRI">BRI</option>
+                            <option value="BNI">BNI</option>
+                          </select>
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                            Nomor Rekening *
+                          </label>
+                          <input
+                            name="bankAccount"
+                            type="text"
+                            required
+                            value={formData.bankAccount}
+                            onChange={handleChange}
+                            placeholder="1234567890"
+                            className="h-9 w-full rounded-lg border border-stone-300 bg-white px-3 text-xs outline-none focus:border-[#5C432C]"
+                          />
+                        </div>
+                        <div>
+                          <label className="block text-[11px] font-semibold text-stone-600 mb-1">
+                            Atas Nama *
+                          </label>
+                          <input
+                            name="bankHolder"
+                            type="text"
+                            required
+                            value={formData.bankHolder}
+                            onChange={handleChange}
+                            placeholder="Nama Pemilik"
+                            className="h-9 w-full rounded-lg border border-stone-300 bg-white px-3 text-xs outline-none focus:border-[#5C432C]"
+                          />
+                        </div>
+                      </div>
+                    </div>
+
+                    <label className="flex items-start gap-2 cursor-pointer pt-1">
                       <input
                         type="checkbox"
                         name="agreed"
@@ -614,49 +734,53 @@ export default function RegisterForm() {
                         Superkost.
                       </span>
                     </label>
-                  </div>
 
-                  <div className="pt-3 flex items-center gap-3">
-                    <button
-                      type="button"
-                      onClick={() => setStep(1)}
-                      className="flex-1 flex items-center justify-center gap-1 rounded-xl border border-stone-300 py-2.5 text-xs sm:text-sm font-semibold text-stone-700 hover:bg-stone-50"
-                    >
-                      <ArrowLeft className="size-4" />
-                      <span>Kembali</span>
-                    </button>
-                    <button
-                      type="submit"
-                      disabled={isLoading}
-                      className="flex-1 flex items-center justify-center gap-1.5 rounded-xl bg-[#5C432C] py-2.5 text-xs sm:text-sm font-semibold text-[#FAF8F5] shadow-sm hover:bg-[#483422] disabled:opacity-50"
-                    >
-                      {isLoading ? (
-                        <span>Menyiapkan Kos...</span>
-                      ) : (
-                        <>
-                          <span>Buka Dashboard</span>
-                          <ArrowRight className="size-4 text-[#C5A572]" />
-                        </>
-                      )}
-                    </button>
-                  </div>
-                </>
-              )}
-            </form>
+                    <div className="flex items-center gap-3 pt-1">
+                      <button
+                        type="button"
+                        onClick={() => setStep(2)}
+                        className="flex-1 flex items-center justify-center gap-1 rounded-xl border border-stone-300 py-2.5 text-xs sm:text-sm font-semibold text-stone-700 hover:bg-stone-50"
+                      >
+                        <ArrowLeft className="size-4" />
+                        <span>Kembali</span>
+                      </button>
+                      <button
+                        type="submit"
+                        disabled={isLoading}
+                        className="flex-[1.5] flex items-center justify-center gap-1.5 rounded-xl bg-[#5C432C] py-2.5 text-xs sm:text-sm font-semibold text-[#FAF8F5] shadow-sm hover:bg-[#483422] disabled:opacity-50"
+                      >
+                        <span>
+                          {isLoading ? "Menyiapkan Kos..." : "Aktifkan & Buka Cockpit"}
+                        </span>
+                        <ArrowRight className="size-4 text-[#C5A572]" />
+                      </button>
+                    </div>
+                  </>
+                )}
+              </form>
 
-            <div className="mt-6 text-center pt-4 border-t border-stone-100">
-              <p className="text-xs text-stone-500">
-                Sudah memiliki akun?{" "}
-                <Link
-                  href="/login"
-                  className="font-bold text-[#5C432C] hover:text-[#2B211A]"
-                >
-                  Masuk di sini
-                </Link>
-              </p>
+              <div className="mt-5 text-center pt-4 border-t border-stone-100 space-y-1.5">
+                <p className="text-xs text-stone-500">
+                  Sudah memiliki akun?{" "}
+                  <Link
+                    href="/login"
+                    className="font-bold text-[#5C432C] hover:text-[#2B211A]"
+                  >
+                    Masuk di sini
+                  </Link>
+                </p>
+                <p className="text-[11px] text-stone-400">
+                  Punya kode undangan penjaga kos dari Pemilik?{" "}
+                  <Link
+                    href="/join"
+                    className="font-semibold text-[#5C432C] hover:underline"
+                  >
+                    Gabung sebagai Staf →
+                  </Link>
+                </p>
+              </div>
             </div>
-          </div>
-        )}
+          )}
         </div>
       </div>
     </div>
