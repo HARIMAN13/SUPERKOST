@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react"
 import { supabase } from "@/lib/supabase"
+import { isTruePlatformAdmin } from "@/lib/auth-policy"
 import type { User } from "@supabase/supabase-js"
 import {
   createSeed,
@@ -380,6 +381,7 @@ function useStoreValue() {
   const [dbError, setDbError] = useState<string | null>(null)
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
   const [syncNonce, setSyncNonce] = useState(0)
+  const [sessionTick, setSessionTick] = useState(0)
   const deepLinkedPageRef = useRef<Page | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
   const wa = useWhatsApp()
@@ -488,10 +490,11 @@ function useStoreValue() {
           }
         }
 
-        const { data: props, error: propsError } = await client
+        const { data: initialProps, error: propsError } = await client
           .from("properties")
           .select("id, slug, name, area, bank_account_info")
           .order("name")
+        let props = initialProps
 
         if (!isMounted) return
 
@@ -501,112 +504,68 @@ function useStoreValue() {
           return
         }
 
-        // Handle pending property creation from /register flow
+        // Handle pending property creation from /register flow (via server API)
         if ((!props || props.length === 0) && session?.user) {
           try {
-            const raw = localStorage.getItem("sk_pending_property")
-            if (raw) {
-              const pending = JSON.parse(raw) as {
-                slug: string
-                name: string
-                city: string
-                totalRooms: number
-                userId: string
-              }
-              if (!pending.userId || pending.userId === session.user.id) {
-                let insertedProp: { id: string; slug: string } | null = null
-                let insertErrMsg: string | null = null
-
-                for (const candidateSlug of [
-                  pending.slug,
-                  `${pending.slug}-${Date.now().toString(36).slice(-4)}`,
-                ]) {
-                  const { data: propData, error: propError } = await client
-                    .from("properties")
-                    .insert({
-                      slug: candidateSlug,
-                      name: pending.name,
-                      area: pending.city,
-                      owner_id: session.user.id,
-                      default_deposit: 1000000,
-                    })
-                    .select("id, slug")
-                    .single()
-
-                  if (!propError && propData) {
-                    insertedProp = propData
-                    insertErrMsg = null
-                    break
-                  }
-                  insertErrMsg = propError?.message ?? "Gagal membuat properti"
-                  if (propError?.code !== "23505") break
-                }
-
-                if (insertErrMsg) {
-                  setDbError(`Onboarding properti gagal: ${insertErrMsg}`)
-                } else if (insertedProp) {
-                  await client.from("property_members").insert({
-                    property_id: insertedProp.id,
-                    user_id: session.user.id,
-                    role: "owner",
-                  })
-
-                  const count = Math.min(200, Math.max(1, pending.totalRooms || 10))
-                  const roomsToInsert = Array.from({ length: count }, (_, i) => {
-                    const floor = Math.floor(i / 10) + 1
-                    const roomNo = floor * 100 + (i % 10) + 1
-                    return {
-                      property_id: insertedProp!.id,
-                      room_no: roomNo,
-                      floor,
-                      type: i % 7 === 0 ? "Deluxe" : "Standard",
-                      price: i % 7 === 0 ? 1800000 : 1200000,
-                      is_vip: i % 7 === 0,
-                      current_status: "vacant",
+            const metaPayload = session.user.user_metadata?.onboarding_payload as
+              | Record<string, unknown>
+              | undefined
+            const rawLocal = localStorage.getItem("sk_pending_property")
+            const localPayload = rawLocal
+              ? (JSON.parse(rawLocal) as Record<string, unknown>)
+              : null
+            const candidate =
+              metaPayload && metaPayload.propertyName
+                ? metaPayload
+                : localPayload &&
+                    (!localPayload.userId || localPayload.userId === session.user.id) &&
+                    (localPayload.propertyName || localPayload.name)
+                  ? {
+                      propertyName: String(
+                        localPayload.propertyName || localPayload.name || "",
+                      ),
+                      city: String(localPayload.city || "Surabaya"),
+                      totalRooms: Number(localPayload.totalRooms || 10),
+                      kosType: localPayload.kosType,
+                      address: localPayload.address,
+                      billingCycle: localPayload.billingCycle,
+                      businessDescription: localPayload.businessDescription,
+                      defaultPrice: localPayload.defaultPrice,
+                      defaultDeposit: localPayload.defaultDeposit,
+                      bankName: localPayload.bankName,
+                      bankAccount: localPayload.bankAccount,
+                      bankHolder: localPayload.bankHolder,
                     }
-                  })
-                  const { data: createdRooms } = await client
-                    .from("rooms")
-                    .insert(roomsToInsert)
-                    .select("id, room_no, floor")
+                  : null
 
-                  if (createdRooms && createdRooms.length > 0) {
-                    await client
-                      .from("ac_units")
-                      .insert(defaultAcUnitsPayload(insertedProp.id, createdRooms))
-                  }
-                  await client
-                    .from("wa_rules")
-                    .insert(defaultWaRulesPayload(insertedProp.id))
-                  await client
-                    .from("vendors")
-                    .insert(defaultVendorsPayload(insertedProp.id))
-
-                  localStorage.removeItem("sk_pending_property")
-
-                  if (isMounted) {
-                    const freshProps = [
-                      {
-                        id: insertedProp.id,
-                        slug: insertedProp.slug,
-                        name: pending.name,
-                        area: pending.city,
-                      },
-                    ]
-                    setPropertiesList(freshProps)
-                    setRemoteSummaries({
-                      [insertedProp.slug]: { rooms: count, overdue: 0 },
-                    })
-                    setActivePropertyUuid(insertedProp.id)
-                    setPropId(insertedProp.slug as PropId)
-                  }
-                  setIsAuthLoading(false)
-                  return
+            if (candidate && session.access_token) {
+              const res = await fetch("/api/onboarding/complete", {
+                method: "POST",
+                headers: {
+                  "Content-Type": "application/json",
+                  Authorization: `Bearer ${session.access_token}`,
+                },
+                body: JSON.stringify(candidate),
+              })
+              const apiData = (await res.json()) as {
+                ok?: boolean
+                error?: string
+              }
+              if (res.ok && apiData.ok) {
+                localStorage.removeItem("sk_pending_property")
+                const reloaded = await client
+                  .from("properties")
+                  .select("id, slug, name, area, bank_account_info")
+                  .order("name")
+                if (!reloaded.error && reloaded.data) {
+                  props = reloaded.data
                 }
+              } else if (apiData.error) {
+                setDbError(`Onboarding properti gagal: ${apiData.error}`)
               }
             }
           } catch {
-            // Continue without pending property if localStorage parse fails
+            // Continue smoothly -> OwnerOnboardingGate will prompt user
           }
         }
 
@@ -689,7 +648,7 @@ function useStoreValue() {
       subscription.unsubscribe()
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [])
+  }, [sessionTick])
 
   const signOut = useCallback(async () => {
     if (supabase) {
@@ -1369,8 +1328,22 @@ function useStoreValue() {
     return list.slice(0, 6)
   }, [invoices, tickets, expenses, tasks, db.tenants])
 
+  const activeEmail = userProfile?.email || currentUser?.email || ""
+  const isPlatformAdmin = isTruePlatformAdmin(
+    activeEmail,
+    userProfile?.is_platform_admin,
+  )
   const isStaff = userRole === "staff"
   const isLiveDb = Boolean(supabase && currentUser && activePropertyUuid)
+  const needsOnboarding = Boolean(
+    supabase &&
+      currentUser &&
+      !isAuthLoading &&
+      !isStaff &&
+      !isPlatformAdmin &&
+      propertiesList.length === 0 &&
+      !dbError,
+  )
 
   const navigate = useCallback(
     (p: Page, tab?: FinanceTab) => {
@@ -2860,7 +2833,9 @@ function useStoreValue() {
     userRole,
     setUserRole,
     isStaff,
-    isPlatformAdmin: Boolean(userProfile?.is_platform_admin),
+    isPlatformAdmin,
+    needsOnboarding,
+    refreshSession: () => setSessionTick((t) => t + 1),
     currentUser,
     userProfile,
     activePropertyUuid,

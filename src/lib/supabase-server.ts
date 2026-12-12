@@ -1,0 +1,50 @@
+import { createClient, type SupabaseClient, type User } from "@supabase/supabase-js";
+
+export { isTruePlatformAdmin } from "@/lib/auth-policy";
+
+const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+const supabaseAnonKey =
+  process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY ||
+  process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
+const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
+
+export function extractBearerToken(request: Request): string | null {
+  const authHeader = request.headers.get("authorization") || "";
+  if (!authHeader.toLowerCase().startsWith("bearer ")) return null;
+  const token = authHeader.slice(7).trim();
+  return token || null;
+}
+
+export function createUserClient(accessToken: string): SupabaseClient | null {
+  if (!supabaseUrl || !supabaseAnonKey) return null;
+  return createClient(supabaseUrl, supabaseAnonKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+    global: {
+      headers: {
+        Authorization: `Bearer ${accessToken}`,
+      },
+    },
+  });
+}
+
+export function createAdminClient(): SupabaseClient | null {
+  if (!supabaseUrl || !supabaseServiceKey) return null;
+  return createClient(supabaseUrl, supabaseServiceKey, {
+    auth: { persistSession: false, autoRefreshToken: false },
+  });
+}
+
+export async function verifyAuthenticatedUser(request: Request): Promise<{
+  token: string;
+  client: SupabaseClient;
+  user: User;
+} | null> {
+  const token = extractBearerToken(request);
+  if (!token) return null;
+  const client = createUserClient(token);
+  if (!client) return null;
+
+  const { data, error } = await client.auth.getUser(token);
+  if (error || !data?.user) return null;
+  return { token, client, user: data.user };
+}

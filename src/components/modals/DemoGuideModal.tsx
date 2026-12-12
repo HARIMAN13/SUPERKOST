@@ -1,7 +1,5 @@
 import {
   BookOpen,
-  Check,
-  Copy,
   Database,
   ExternalLink,
   KeyRound,
@@ -10,34 +8,11 @@ import {
   Receipt,
   RefreshCw,
   ShieldCheck,
-  UserCheck,
   Vault,
 } from "lucide-react"
 import Link from "next/link"
-import { useState } from "react"
 import { useStore } from "@/store/store"
 import { Btn, ModalShell } from "../ui"
-
-const CREDENTIALS = [
-  {
-    role: "Owner / Manajer Kos",
-    email: "maulana@superkost.id",
-    pass: "Superkost2026!",
-    desc: "Akses penuh properti: Denah, Verifikasi Transfer, Deposit Escrow, Keuangan & Pengaturan.",
-  },
-  {
-    role: "Penjaga Kost (Staf / Pak Darto)",
-    email: "darto.staf@superkost.id",
-    pass: "Superkost2026!",
-    desc: "Mode kasir HP: Catat pembayaran tunai, cek kamar kosong, checklist shift & lapor rusak.",
-  },
-  {
-    role: "Pengelola Platform (Admin HQ)",
-    email: "admin@superkost.id",
-    pass: "Superkost2026!",
-    desc: "Back-Office PT SUPERKOST (/admin): pantau MRR/ARR, kelola trial/suspend mitra, voucher & tiket bantuan.",
-  },
-]
 
 const COLOR_LEGEND = [
   {
@@ -91,18 +66,11 @@ const STEPS = [
 
 export default function DemoGuideModal({ onClose }: { onClose: () => void }) {
   const s = useStore()
-  const [copied, setCopied] = useState<string | null>(null)
-
-  const copy = (text: string, key: string) => {
-    navigator.clipboard?.writeText(text)
-    setCopied(key)
-    window.setTimeout(() => setCopied(null), 1500)
-  }
 
   return (
     <ModalShell
       title="Panduan Uji Coba & Status Sistem SUPERKOST"
-      subtitle="Ringkasan alur evaluasi aplikasi, akun demo Supabase, dan mode operasional"
+      subtitle="Ringkasan alur evaluasi aplikasi, legenda denah kamar, dan mode operasional"
       icon={<BookOpen className="size-[18px]" />}
       onClose={onClose}
       width={720}
@@ -132,7 +100,7 @@ export default function DemoGuideModal({ onClose }: { onClose: () => void }) {
             className="inline-flex h-9 items-center gap-1.5 rounded-lg border border-[#E2D3C1] bg-[#F6EFE6] px-3.5 text-[12.5px] font-semibold text-[#5C432C] hover:bg-[#ECE5D8]"
           >
             <KeyRound className="size-3.5" />{" "}
-            {s.isLiveDb ? "Ganti Akun Login" : "Login ke Live DB"}
+            {s.isLiveDb ? "Ganti Akun Login" : "Masuk ke Akun"}
           </Link>
           <Btn onClick={onClose}>Mengerti, Lanjutkan</Btn>
         </>
@@ -193,56 +161,6 @@ export default function DemoGuideModal({ onClose }: { onClose: () => void }) {
                 </p>
               </div>
             </div>
-          </div>
-        </div>
-
-        {/* Demo credentials */}
-        <div>
-          <p className="mb-2 flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-stone-500">
-            <UserCheck className="size-3.5 text-[#5C432C]" /> Akun Demo Terdaftar (Database Supabase)
-          </p>
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            {CREDENTIALS.map((c) => (
-              <div
-                key={c.email}
-                className="rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] p-3"
-              >
-                <p className="text-[12px] font-bold text-[#2B211A]">{c.role}</p>
-                <p className="mt-0.5 text-[11px] text-stone-500">{c.desc}</p>
-                <div className="mt-2 space-y-1 text-[11.5px]">
-                  <div className="flex items-center justify-between rounded-md bg-white px-2.5 py-1 ring-1 ring-[#E6E2D8]">
-                    <span className="font-mono text-stone-700">{c.email}</span>
-                    <button
-                      type="button"
-                      onClick={() => copy(c.email, c.email)}
-                      className="text-[#5C432C] hover:text-[#2B211A]"
-                      title="Salin email"
-                    >
-                      {copied === c.email ? (
-                        <Check className="size-3.5 text-emerald-600" />
-                      ) : (
-                        <Copy className="size-3.5" />
-                      )}
-                    </button>
-                  </div>
-                  <div className="flex items-center justify-between rounded-md bg-white px-2.5 py-1 ring-1 ring-[#E6E2D8]">
-                    <span className="font-mono text-stone-700">{c.pass}</span>
-                    <button
-                      type="button"
-                      onClick={() => copy(c.pass, `${c.email}-pw`)}
-                      className="text-[#5C432C] hover:text-[#2B211A]"
-                      title="Salin kata sandi"
-                    >
-                      {copied === `${c.email}-pw` ? (
-                        <Check className="size-3.5 text-emerald-600" />
-                      ) : (
-                        <Copy className="size-3.5" />
-                      )}
-                    </button>
-                  </div>
-                </div>
-              </div>
-            ))}
           </div>
         </div>
 
@@ -309,13 +227,6 @@ export default function DemoGuideModal({ onClose }: { onClose: () => void }) {
           </p>
           <div className="flex flex-wrap gap-2">
             <Link
-              href="/admin"
-              onClick={onClose}
-              className="inline-flex items-center gap-1 rounded-lg bg-[#2B211A] px-2.5 py-1.5 text-[11px] font-semibold text-[#E6C99B] hover:bg-[#423020]"
-            >
-              SUPERKOST HQ (/admin) <ExternalLink className="size-3" />
-            </Link>
-            <Link
               href="/pay"
               onClick={onClose}
               className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2D8] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#5C432C] hover:bg-[#F6EFE6]"
@@ -327,7 +238,7 @@ export default function DemoGuideModal({ onClose }: { onClose: () => void }) {
               onClick={onClose}
               className="inline-flex items-center gap-1 rounded-lg border border-[#E6E2D8] bg-white px-2.5 py-1.5 text-[11px] font-semibold text-[#5C432C] hover:bg-[#F6EFE6]"
             >
-              Gabung Staf (/join?code=SK-DEMO26) <ExternalLink className="size-3" />
+              Gabung Staf (/join) <ExternalLink className="size-3" />
             </Link>
           </div>
           <p className="text-[11px] text-stone-600">

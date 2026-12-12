@@ -83,7 +83,7 @@ export default function Topbar() {
   useOutside(userRef, () => open === "user" && close())
 
   const displayName = s.userProfile?.full_name || (s.userRole === "staff" ? "Pak Darto" : "Muhamad Maulana")
-  const displayEmail = s.currentUser?.email || (s.userRole === "staff" ? "darto.staf@superkost.id" : "maulana@superkost.id")
+  const displayEmail = s.isLiveDb ? s.currentUser?.email || "" : "Mode Sandbox Lokal"
   const roleLabel = s.userProfile?.role === "staff" || s.userRole === "staff" ? "Penjaga Kost (Staf)" : "Owner / Manager"
   const userInitials = displayName
     .split(" ")
@@ -342,23 +342,27 @@ export default function Topbar() {
       </div>
 
       <div className="ml-auto flex items-center gap-1.5 sm:gap-2 shrink-0">
-        {/* Live DB vs Demo Mode indicator */}
-        <button
-          type="button"
-          onClick={() => s.openModal({ type: "guide" })}
-          title="Lihat status koneksi & panduan uji coba"
-          className={`hidden sm:inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-[11px] font-semibold whitespace-nowrap transition-colors ${
-            s.isLiveDb
-              ? "border-emerald-200 bg-emerald-50 text-emerald-800 hover:bg-emerald-100"
-              : "border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100"
-          }`}
-        >
-          <Database className="size-3.5 shrink-0" />
-          <span className="hidden xl:inline">
-            {s.isLiveDb ? "Live DB (Supabase)" : "Mode Demo"}
-          </span>
-          <span className="xl:hidden">{s.isLiveDb ? "Live DB" : "Demo"}</span>
-        </button>
+        {/* Sandbox Mode guide button (only shown when NOT logged into Live DB) */}
+        {!s.isLiveDb ? (
+          <button
+            type="button"
+            onClick={() => s.openModal({ type: "guide" })}
+            title="Panduan Mode Sandbox Lokal"
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-lg border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] font-semibold text-amber-800 whitespace-nowrap hover:bg-amber-100 transition-colors"
+          >
+            <Database className="size-3.5 shrink-0" />
+            <span className="hidden xl:inline">Mode Demo · Panduan</span>
+            <span className="xl:hidden">Demo</span>
+          </button>
+        ) : (
+          <div
+            className="hidden sm:inline-flex items-center gap-1.5 rounded-full border border-[#E6E2D8] bg-[#FAF8F5] px-2.5 py-1 text-[11px] font-medium text-stone-600 whitespace-nowrap"
+            title="Data tersinkron otomatis ke PostgreSQL Cloud"
+          >
+            <span className="size-2 rounded-full bg-[#10B981]" />
+            <span>Tersinkron{s.lastSyncedAt ? ` · ${s.lastSyncedAt}` : ""}</span>
+          </div>
+        )}
 
         {/* Fullscreen toggle button */}
         <button
@@ -374,38 +378,6 @@ export default function Topbar() {
             <Maximize2 className="size-4" />
           )}
         </button>
-
-        <div
-          className={`hidden 2xl:flex items-center gap-2 rounded-lg border px-2.5 py-1.5 shrink-0 ${
-            s.isLiveDb
-              ? "border-[#10B981]/25 bg-[#10B981]/[0.06]"
-              : "border-amber-200 bg-amber-50/70"
-          }`}
-        >
-          <span
-            className={`size-2 rounded-full ${
-              s.isLiveDb ? "bg-[#10B981]" : "bg-amber-500"
-            }`}
-          />
-          <div className="leading-tight whitespace-nowrap">
-            <p
-              className={`text-[10px] font-medium uppercase tracking-wide ${
-                s.isLiveDb ? "text-emerald-700/80" : "text-amber-700/80"
-              }`}
-            >
-              {s.isLiveDb ? "Supabase Cloud" : "Mode Sandbox"}
-            </p>
-            <p
-              className={`text-[11.5px] font-semibold ${
-                s.isLiveDb ? "text-emerald-800" : "text-amber-900"
-              }`}
-            >
-              {s.isLiveDb
-                ? `Realtime${s.lastSyncedAt ? ` · ${s.lastSyncedAt}` : ""}`
-                : "Simulasi Lokal"}
-            </p>
-          </div>
-        </div>
 
         {/* Notifications */}
         <div ref={bellRef} className="relative shrink-0">
@@ -593,16 +565,18 @@ export default function Topbar() {
                   <span>Ke Halaman Depan</span>
                 </Link>
 
-                <button
-                  onClick={() => {
-                    close()
-                    s.openModal({ type: "guide" })
-                  }}
-                  className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[12.5px] font-medium text-stone-700 hover:bg-[#FAF8F5] transition-colors"
-                >
-                  <HelpCircle className="size-4 text-stone-500" />
-                  <span>Panduan &amp; Status BaaS</span>
-                </button>
+                {!s.isLiveDb && (
+                  <button
+                    onClick={() => {
+                      close()
+                      s.openModal({ type: "guide" })
+                    }}
+                    className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[12.5px] font-medium text-stone-700 hover:bg-[#FAF8F5] transition-colors"
+                  >
+                    <HelpCircle className="size-4 text-stone-500" />
+                    <span>Panduan Mode Demo</span>
+                  </button>
+                )}
 
                 <Link
                   href="/connection-check"
@@ -610,7 +584,7 @@ export default function Topbar() {
                   className="flex w-full items-center gap-2.5 rounded-lg px-2.5 py-2 text-left text-[12.5px] font-medium text-stone-700 hover:bg-[#FAF8F5] transition-colors"
                 >
                   <ShieldCheck className="size-4 text-emerald-700" />
-                  <span>Cek Koneksi &amp; RLS DB</span>
+                  <span>Diagnostik Koneksi DB</span>
                 </Link>
 
                 {!s.isStaff && s.page !== "staff" && (
@@ -626,7 +600,7 @@ export default function Topbar() {
                   </button>
                 )}
 
-                {(s.isPlatformAdmin || !s.isLiveDb) && (
+                {s.isPlatformAdmin && (
                   <Link
                     href="/admin"
                     onClick={close}

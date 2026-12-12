@@ -1,4 +1,4 @@
-import { Activity, Database, ShieldCheck, TrendingUp, UserPlus, Vault, Wrench, MessageSquareText } from "lucide-react"
+import { Activity, ShieldCheck, TrendingUp, UserPlus, Vault, Wrench, MessageSquareText } from "lucide-react"
 import { useStore } from "@/store/store"
 import { fmtDate, rupiah, TODAY, toDate } from "@/lib/data"
 import StatCards from "../StatCards"
@@ -228,36 +228,36 @@ export default function DashboardPage() {
 
               <button
                 type="button"
-                onClick={() => s.openModal({ type: "guide" })}
+                onClick={() => s.navigate("settings")}
                 className="flex items-center justify-between rounded-xl border border-[#E6E2D8] bg-white px-4 py-3 text-left hover:border-[#C5A572] transition-colors"
               >
                 <div className="flex items-center gap-3 min-w-0">
                   <span
                     className={`flex size-9 shrink-0 items-center justify-center rounded-lg ${
-                      s.isLiveDb
+                      s.subscription.status === "active"
                         ? "bg-emerald-50 text-emerald-700"
                         : "bg-amber-50 text-amber-700"
                     }`}
                   >
-                    {s.isLiveDb ? (
-                      <ShieldCheck className="size-4" />
-                    ) : (
-                      <Database className="size-4" />
-                    )}
+                    <ShieldCheck className="size-4" />
                   </span>
                   <div className="min-w-0">
                     <p className="text-[11px] font-medium text-stone-500">
-                      Status Cloud &amp; Akses RLS
+                      Status Langganan Properti
                     </p>
                     <p className="font-display text-[14px] font-bold text-[#2B211A] truncate">
-                      {s.isLiveDb
-                        ? "Supabase Live · Owner"
-                        : "Mode Sandbox Lokal"}
+                      {s.subscription.planCode === "yearly"
+                        ? "Lisensi Tahunan Aktif"
+                        : s.subscription.planCode === "monthly"
+                          ? "Lisensi Bulanan Aktif"
+                          : s.subscription.status === "paused"
+                            ? "Langganan Dijeda"
+                            : `Trial · s.d. ${fmtDate(s.subscription.trialEndsAt)}`}
                     </p>
                   </div>
                 </div>
                 <span className="text-[11px] font-semibold text-[#5C432C] shrink-0">
-                  Detail →
+                  Kelola →
                 </span>
               </button>
             </div>
