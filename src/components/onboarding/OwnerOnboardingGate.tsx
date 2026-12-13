@@ -193,9 +193,9 @@ export default function OwnerOnboardingGate() {
             </div>
           </div>
 
-          {errorMsg && (
+          {(errorMsg || s.dbError) && (
             <div className="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
-              {errorMsg}
+              {errorMsg || s.dbError}
             </div>
           )}
 

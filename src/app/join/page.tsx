@@ -53,6 +53,10 @@ export default function JoinStaffPage() {
             email: email.trim(),
             password,
             options: {
+              emailRedirectTo:
+                typeof window !== "undefined"
+                  ? `${window.location.origin}/join?code=${encodeURIComponent(code.trim().toUpperCase())}`
+                  : undefined,
               data: {
                 full_name: fullName.trim() || "Staf Operasional",
                 role: "staff",

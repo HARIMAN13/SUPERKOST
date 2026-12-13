@@ -144,6 +144,8 @@ export default function RegisterForm() {
         email: formData.email.trim(),
         password: formData.password,
         options: {
+          emailRedirectTo:
+            typeof window !== "undefined" ? `${window.location.origin}/app` : undefined,
           data: {
             full_name: formData.fullName.trim(),
             phone: formData.phone.trim(),

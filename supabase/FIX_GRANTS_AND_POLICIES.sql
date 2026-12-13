@@ -307,7 +307,7 @@ CREATE POLICY profiles_select ON public.profiles FOR SELECT TO authenticated
 
 DROP POLICY IF EXISTS properties_select ON public.properties;
 CREATE POLICY properties_select ON public.properties FOR SELECT TO authenticated
-  USING (public.is_property_member(id) OR public.is_platform_admin());
+  USING (owner_id = auth.uid() OR public.is_property_member(id) OR public.is_platform_admin());
 
 DROP POLICY IF EXISTS property_members_select ON public.property_members;
 CREATE POLICY property_members_select ON public.property_members FOR SELECT TO authenticated

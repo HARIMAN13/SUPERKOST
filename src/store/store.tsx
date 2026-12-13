@@ -378,10 +378,13 @@ function useStoreValue() {
   ])
   const [isAuthLoading, setIsAuthLoading] = useState(true)
   const [isDataLoading, setIsDataLoading] = useState(false)
+  const [loadedPropertyUuid, setLoadedPropertyUuid] = useState<string | null>(null)
   const [dbError, setDbError] = useState<string | null>(null)
   const [lastSyncedAt, setLastSyncedAt] = useState<string | null>(null)
   const [syncNonce, setSyncNonce] = useState(0)
   const [sessionTick, setSessionTick] = useState(0)
+  const loadSeqRef = useRef(0)
+  const currentUserIdRef = useRef<string | null>(null)
   const deepLinkedPageRef = useRef<Page | null>(null)
   const toastTimer = useRef<number | undefined>(undefined)
   const wa = useWhatsApp()
@@ -426,6 +429,8 @@ function useStoreValue() {
     let isMounted = true
 
     async function loadSession() {
+      const seq = ++loadSeqRef.current
+      if (isMounted) setIsAuthLoading(true)
       try {
         setDbError(null)
         const {
@@ -433,17 +438,16 @@ function useStoreValue() {
           error: sessErr,
         } = await client.auth.getSession()
 
-        if (!isMounted) return
+        if (!isMounted || seq !== loadSeqRef.current) return
         if (sessErr) {
           setDbError(`Gagal membaca sesi auth: ${sessErr.message}`)
-          setIsAuthLoading(false)
           return
         }
 
+        currentUserIdRef.current = session?.user?.id ?? null
         setCurrentUser(session?.user ?? null)
 
         if (!session?.user) {
-          setIsAuthLoading(false)
           return
         }
 
@@ -496,11 +500,10 @@ function useStoreValue() {
           .order("name")
         let props = initialProps
 
-        if (!isMounted) return
+        if (!isMounted || seq !== loadSeqRef.current) return
 
         if (propsError) {
           setDbError(`Akses tabel database gagal: ${propsError.message}`)
-          setIsAuthLoading(false)
           return
         }
 
@@ -618,7 +621,7 @@ function useStoreValue() {
           )
         }
       } finally {
-        if (isMounted) setIsAuthLoading(false)
+        if (isMounted && seq === loadSeqRef.current) setIsAuthLoading(false)
       }
     }
 
@@ -626,19 +629,26 @@ function useStoreValue() {
 
     const {
       data: { subscription },
-    } = client.auth.onAuthStateChange((_event, session) => {
+    } = client.auth.onAuthStateChange((event, session) => {
       if (!isMounted) return
-      setCurrentUser(session?.user ?? null)
-      if (!session?.user) {
+      if (event === "INITIAL_SESSION" || event === "TOKEN_REFRESHED") return
+
+      if (event === "SIGNED_OUT" || !session?.user) {
+        currentUserIdRef.current = null
+        setCurrentUser(null)
         setUserProfile(null)
         setUserRole("owner")
         setActivePropertyUuid(null)
+        setLoadedPropertyUuid(null)
         setPropertiesList([])
         setRemoteSummaries({})
         setDbError(null)
         wa.reset()
         setVendorsList(VENDORS as VendorItem[])
-      } else {
+        return
+      }
+
+      if (session.user.id !== currentUserIdRef.current || event === "USER_UPDATED") {
         void loadSession()
       }
     })
@@ -654,10 +664,12 @@ function useStoreValue() {
     if (supabase) {
       await supabase.auth.signOut()
     }
+    currentUserIdRef.current = null
     setCurrentUser(null)
     setUserProfile(null)
     setUserRole("owner")
     setActivePropertyUuid(null)
+    setLoadedPropertyUuid(null)
     setPropertiesList([])
     setRemoteSummaries({})
     setDbError(null)
@@ -1152,7 +1164,10 @@ function useStoreValue() {
           )
         }
       } finally {
-        if (isMounted) setIsDataLoading(false)
+        if (isMounted) {
+          setLoadedPropertyUuid(propUuid)
+          setIsDataLoading(false)
+        }
       }
     }
 
@@ -1335,14 +1350,18 @@ function useStoreValue() {
   )
   const isStaff = userRole === "staff"
   const isLiveDb = Boolean(supabase && currentUser && activePropertyUuid)
+  const isWorkspaceHydrating = Boolean(
+    supabase &&
+      (isAuthLoading ||
+        (currentUser && activePropertyUuid && loadedPropertyUuid !== activePropertyUuid)),
+  )
   const needsOnboarding = Boolean(
     supabase &&
       currentUser &&
       !isAuthLoading &&
       !isStaff &&
       !isPlatformAdmin &&
-      propertiesList.length === 0 &&
-      !dbError,
+      propertiesList.length === 0,
   )
 
   const navigate = useCallback(
@@ -2842,6 +2861,7 @@ function useStoreValue() {
     propertiesList,
     isAuthLoading,
     isDataLoading,
+    isWorkspaceHydrating,
     dbError,
     lastSyncedAt,
     triggerRefresh,
