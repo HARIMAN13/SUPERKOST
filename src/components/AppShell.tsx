@@ -2,8 +2,9 @@
 
 import { useCallback, useState } from "react"
 import Link from "next/link"
-import { AlertTriangle, Ban, BookOpen, Database, PauseCircle, RefreshCw, Sparkles, X } from "lucide-react"
+import { AlertTriangle, Ban, BookOpen, Database, Loader2, LogOut, PauseCircle, RefreshCw, Shield, Sparkles, X } from "lucide-react"
 import { StoreProvider, useStore } from "@/store/store";
+import BrandLogo from "./BrandLogo";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import MobileNav from "./navigation/MobileNav";
@@ -49,8 +50,78 @@ function Shell() {
     subStatus === "trialing" && s.subscription.trialEndsAt < TODAY;
   const isSuspendedLock = subStatus === "suspended" && s.page !== "settings";
 
+  if (s.isWorkspaceHydrating) {
+    return (
+      <div
+        className="min-h-screen flex items-center justify-center bg-[#FAF8F5] px-4 text-[#2B211A]"
+        style={{
+          backgroundImage:
+            "radial-gradient(at 15% 0%, rgba(212, 180, 131, 0.14) 0px, transparent 50%), radial-gradient(at 85% 10%, rgba(138, 101, 67, 0.09) 0px, transparent 50%)",
+        }}
+      >
+        <div className="w-full max-w-sm rounded-2xl border border-[#E6E2D8] bg-white p-7 text-center shadow-lg shadow-stone-900/5 space-y-4">
+          <BrandLogo size="md" className="justify-center" />
+          <div className="flex items-center justify-center gap-2 text-xs font-semibold text-[#5C432C]">
+            <Loader2 className="size-4 animate-spin" />
+            <span>Menyiapkan workspace properti kos Anda...</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   if (s.needsOnboarding) {
     return <OwnerOnboardingGate />;
+  }
+
+  // Anti-sandbox leak guard: logged-in Supabase users without an active property must NEVER fall back into Sandbox demo data
+  if (s.currentUser && !s.isLiveDb) {
+    return (
+      <div
+        className="min-h-screen flex items-center justify-center bg-[#FAF8F5] px-4 text-[#2B211A]"
+        style={{
+          backgroundImage:
+            "radial-gradient(at 15% 0%, rgba(212, 180, 131, 0.14) 0px, transparent 50%), radial-gradient(at 85% 10%, rgba(138, 101, 67, 0.09) 0px, transparent 50%)",
+        }}
+      >
+        <div className="w-full max-w-md rounded-2xl border border-[#E6E2D8] bg-white p-8 text-center shadow-xl shadow-stone-900/5 space-y-4">
+          <BrandLogo size="md" className="justify-center" />
+          <h1 className="font-display text-lg font-bold text-[#2B211A]">
+            {s.isPlatformAdmin ? "Akun Pengelola Platform SUPERKOST" : "Workspace Belum Terhubung"}
+          </h1>
+          <p className="text-xs leading-relaxed text-stone-600">
+            {s.dbError ||
+              (s.isPlatformAdmin
+                ? "Akun ini terdaftar sebagai Pengelola Platform SUPERKOST HQ."
+                : "Akun Anda belum terhubung ke properti aktif. Silakan muat ulang atau hubungi pemilik kos Anda.")}
+          </p>
+          <div className="flex flex-col sm:flex-row gap-2 pt-2">
+            {s.isPlatformAdmin && (
+              <Link
+                href="/admin"
+                className="flex-1 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl bg-[#5C432C] px-4 text-xs font-semibold text-[#FAF8F5] hover:bg-[#483422]"
+              >
+                <Shield className="size-3.5 text-[#C5A572]" /> Buka SUPERKOST HQ
+              </Link>
+            )}
+            <button
+              type="button"
+              onClick={s.refreshSession}
+              className="flex-1 inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-[#E6E2D8] bg-[#FAF8F5] px-4 text-xs font-semibold text-[#5C432C] hover:bg-[#F3EFE8]"
+            >
+              <RefreshCw className="size-3.5" /> Coba Muat Ulang
+            </button>
+            <button
+              type="button"
+              onClick={() => void s.signOut()}
+              className="inline-flex h-10 items-center justify-center gap-1.5 rounded-xl border border-rose-200 bg-rose-50 px-4 text-xs font-semibold text-rose-700 hover:bg-rose-100"
+            >
+              <LogOut className="size-3.5" /> Keluar
+            </button>
+          </div>
+        </div>
+      </div>
+    );
   }
 
   const page = {

@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { verifyAuthenticatedUser } from "@/lib/supabase-server";
+import { createAdminClient, verifyAuthenticatedUser } from "@/lib/supabase-server";
 import {
   provisionOwnerProperty,
   type OnboardingPayload,
@@ -52,7 +52,24 @@ export async function POST(request: Request) {
     );
   }
 
-  const result = await provisionOwnerProperty(auth.client, auth.user.id, body);
+  const writer = createAdminClient() ?? auth.client;
+  const cleanEmail = (auth.user.email || "").trim().toLowerCase();
+  const fullName =
+    String(auth.user.user_metadata?.full_name || "").trim() ||
+    cleanEmail.split("@")[0] ||
+    "Pemilik Kos";
+
+  await writer.from("profiles").upsert(
+    {
+      id: auth.user.id,
+      email: cleanEmail || null,
+      full_name: fullName,
+      role: "owner",
+    },
+    { onConflict: "id", ignoreDuplicates: true },
+  );
+
+  const result = await provisionOwnerProperty(writer, auth.user.id, body);
   if (!result.ok) {
     return NextResponse.json(
       { ok: false, error: result.error || "Gagal menyiapkan properti kos." },
